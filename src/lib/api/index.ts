@@ -73,14 +73,24 @@ export async function getHistory(cursor?: string) {
 export const getOperation = async (api: WriteApi, id: string) =>
   callApi(writeUrl(api), `/v1/operations/${encodeURIComponent(id)}`, Operation, await getRelay());
 
-export const createPlan = (request: PlanRequest) => write(writeApiOf(request.action), "/v1/plans", Plan, request);
+export async function createPlan(request: PlanRequest) {
+  const api = writeApiOf(request.action);
+  const plan = await write(api, "/v1/plans", Plan, request);
+  return api === "waf" ? flagMissingRoute(plan) : plan;
+}
 
 export const startOperation = (api: WriteApi, request: OperationRequest) =>
   write(api, "/v1/operations", Operation, request);
 
 export const checkLogLine = (line: string) => write("obs", "/v1/checks/log-line", LogLineCheck, { line });
 
-export const checkWafApp = (request: WafAppRequest) => write("waf", "/v1/checks/waf-app", WafAppCheck, request);
+export const checkWafApp = async (request: WafAppRequest) =>
+  flagMissingRoute(await write("waf", "/v1/checks/waf-app", WafAppCheck, request));
+
+/** waf-ops answers `not_found` for a route it does not know too, only without a `detail`. */
+function flagMissingRoute<T>(result: ApiResult<T>): ApiResult<T> {
+  return !result.ok && result.code === "not_found" && !result.detail ? { ...result, code: "not_in_service" } : result;
+}
 
 export const revealCredential = (operationId: string) =>
   write("obs", `/v1/operations/${encodeURIComponent(operationId)}/credential`, Credential, {});

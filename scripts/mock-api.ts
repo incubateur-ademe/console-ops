@@ -86,6 +86,9 @@ const apps = () => [
   },
 ];
 
+const SERVED = "attend la pile obs";
+const PROD_VMS = ["waf-a", "waf-b"].map((vm) => ({ vm, served: SERVED }));
+
 const wafs = () => [
   {
     app: "potager-api",
@@ -100,7 +103,7 @@ const wafs = () => [
     exclusions: [
       { directive: "SecRuleRemoveTargetById 942100 ARGS:description", reason: "Le champ accepte du texte libre." },
     ],
-    instances: [{ vm: "waf-a", served: "1.4.0" }],
+    instances: PROD_VMS,
     gaps: [],
   },
   {
@@ -110,8 +113,8 @@ const wafs = () => [
     hosts: [],
     live: false,
     mode: "",
-    instances: [],
-    gaps: ["Aucune instance ne sert cette app."],
+    instances: [{ vm: "waf-preprod-a", served: SERVED }],
+    gaps: ["La branche principale n'est pas protégée."],
   },
   {
     app: "grande-bibliotheque",
@@ -129,7 +132,7 @@ const wafs = () => [
     ],
     live: true,
     mode: "block",
-    instances: [{ vm: "waf-a", served: "1.4.0" }],
+    instances: PROD_VMS,
     gaps: ["La branche principale n'est pas protégée.", "Le fichier CODEOWNERS contient une erreur."],
   },
 ];

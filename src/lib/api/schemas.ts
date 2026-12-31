@@ -157,7 +157,7 @@ const PlatformParams = z.discriminatedUnion("platform", [
 export type PlatformParams = z.infer<typeof PlatformParams>;
 const platformRequest = { startup: z.string(), target: target.min(1), params: PlatformParams };
 
-export const VM_MAX_LENGTH = 32;
+const VM_MAX_LENGTH = 32;
 const vm = z.string().min(1).max(VM_MAX_LENGTH);
 const wafRequest = { startup: z.string().nullable(), target: target.min(1) };
 

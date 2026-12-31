@@ -1,34 +1,33 @@
 "use client";
 
 import { useId } from "react";
-import { VM_MAX_LENGTH, type Waf } from "@/lib/api/schemas";
+import type { Waf } from "@/lib/api/schemas";
 import { FormField } from "./form-field";
 import { OperationDialog } from "./operation-dialog";
 
-type Props = { waf: Pick<Waf, "app" | "startup" | "instances">; vms: string[] };
+type Props = { waf: Pick<Waf, "app" | "startup" | "instances"> };
 
-const vmOf = (data: FormData) => String(data.get("vm") ?? "").trim();
+const vmOf = (data: FormData) => String(data.get("vm") ?? "");
 
-export function ProvisionWafButton({ waf, vms }: Props) {
-  const { app, startup, instances } = waf;
-  const isNew = instances.length === 0;
+export function ProvisionWafButton({ waf }: Props) {
+  const { app, startup } = waf;
   return (
     <OperationDialog
-      trigger={isNew ? "Créer" : "Mettre à jour"}
-      title={isNew ? `Créer le WAF de ${app}` : `Mettre à jour le WAF de ${app}`}
-      submit={isNew ? "Créer" : "Mettre à jour"}
+      trigger="Créer ou mettre à jour"
+      title={`Créer ou mettre à jour le WAF de ${app}`}
+      submit="Appliquer"
       variant="outline"
-      unavailable={isNew ? "Création indisponible" : "Mise à jour indisponible"}
+      unavailable="Création et mise à jour indisponibles"
       successNote="Lancez ensuite un déploiement."
       request={{
         build: (data) => ({ action: "waf.provision", startup, target: app, params: { vm: vmOf(data) } }),
-        fields: (invalid) => <VmField waf={waf} vms={vms} invalid={invalid.has("vm")} />,
+        fields: (invalid) => <VmField waf={waf} invalid={invalid.has("vm")} />,
       }}
     />
   );
 }
 
-export function DeployWafButton({ waf, vms }: Props) {
+export function DeployWafButton({ waf }: Props) {
   const { app, startup } = waf;
   const id = useId();
   return (
@@ -47,7 +46,7 @@ export function DeployWafButton({ waf, vms }: Props) {
         }),
         fields: (invalid) => (
           <>
-            <VmField waf={waf} vms={vms} invalid={invalid.has("vm")} />
+            <VmField waf={waf} invalid={invalid.has("vm")} />
             <div className="flex items-center gap-2">
               <input id={id} name="force" type="checkbox" className="accent-primary size-4" />
               <label htmlFor={id}>Forcer le build</label>
@@ -59,16 +58,16 @@ export function DeployWafButton({ waf, vms }: Props) {
   );
 }
 
-function VmField({ waf, vms, invalid }: Props & { invalid: boolean }) {
+function VmField({ waf, invalid }: Props & { invalid: boolean }) {
+  const vms = waf.instances.map((instance) => instance.vm);
   return (
     <FormField
       name="vm"
       label="VM"
-      hint={waf.instances.length > 1 ? "Traitez chaque VM séparément." : undefined}
+      hint={vms.length > 1 ? "Traitez chaque VM séparément." : undefined}
       invalid={invalid}
-      maxLength={VM_MAX_LENGTH}
-      defaultValue={waf.instances[0]?.vm ?? (vms.length === 1 ? vms[0] : undefined)}
-      suggestions={vms}
+      placeholder={vms.length > 1 ? "Choisir une VM" : undefined}
+      options={vms}
     />
   );
 }

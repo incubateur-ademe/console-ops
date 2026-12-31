@@ -46,3 +46,12 @@ test("tells an action not deployed yet from a broken service", async () => {
   const relay = { cookie: "_oauth2_proxy_gh=secret", requestId: "req-1" };
   expect(await callApi("http://waf.test", "/v1/plans", Plan, relay, {})).toMatchObject({ code: "not_in_service" });
 });
+
+test("tells a route missing from waf-ops from an unknown app", async () => {
+  const notFound = { type: "about:blank", title: "Ressource introuvable", status: 404, code: "not_found" };
+  const plan = () => createPlan({ action: "waf.provision", startup: null, target: "app-a", params: { vm: "vm-a" } });
+  const answer = (detail?: string) => Response.json({ ...notFound, request_id: "req-1", detail }, { status: 404 });
+  fetchMock.mockResolvedValueOnce(answer()).mockResolvedValueOnce(answer("App absente de l'inventaire."));
+  expect(await plan()).toMatchObject({ code: "not_in_service" });
+  expect(await plan()).toMatchObject({ code: "not_found" });
+});

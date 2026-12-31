@@ -45,14 +45,12 @@ export default async function WafPage({ params, searchParams }: PageProps<"/waf/
 async function Configuration({ name, canWrite }: { name: string; canWrite: boolean }) {
   const wafs = await getWafs();
   if (!wafs.ok) return <FailureMessage failure={wafs} subject="Configuration du WAF" />;
-  const matches = wafs.data.items.filter((w) => w.app === name);
-  if (matches.length === 0) notFound();
-  const vms = [...new Set(wafs.data.items.flatMap((w) => w.instances.map((i) => i.vm)))].sort();
-  return matches.map((waf) => <WafCard key={waf.stage} waf={waf} vms={canWrite ? vms : null} />);
+  const waf = wafs.data.items.find((w) => w.app === name);
+  if (!waf) notFound();
+  return <WafCard waf={waf} canWrite={canWrite} />;
 }
 
-/** `vms` is null for an account that cannot write. */
-function WafCard({ waf, vms }: { waf: Waf; vms: string[] | null }) {
+function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
   const paranoia = [
     waf.paranoia_blocking !== undefined && `blocage au niveau ${waf.paranoia_blocking}`,
     waf.paranoia_detection !== undefined && `détection au niveau ${waf.paranoia_detection}`,
@@ -86,9 +84,7 @@ function WafCard({ waf, vms }: { waf: Waf; vms: string[] | null }) {
               </ul>
             )}
           </Field>
-          <Field name="Version servie">
-            {waf.instances.length === 0 ? "Aucune" : waf.instances.map((i) => `${i.served} sur ${i.vm}`).join(", ")}
-          </Field>
+          <Field name="VM prévues">{waf.instances.map((i) => i.vm).join(", ") || "Aucune"}</Field>
           <Field name="Écarts">
             {waf.gaps.length === 0 ? (
               "Aucun"
@@ -101,10 +97,10 @@ function WafCard({ waf, vms }: { waf: Waf; vms: string[] | null }) {
             )}
           </Field>
         </Fields>
-        {vms && (
+        {canWrite && waf.instances.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            <ProvisionWafButton waf={waf} vms={vms} />
-            <DeployWafButton waf={waf} vms={vms} />
+            <ProvisionWafButton waf={waf} />
+            <DeployWafButton waf={waf} />
           </div>
         )}
       </CardContent>

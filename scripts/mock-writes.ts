@@ -14,7 +14,7 @@ export type MockPlatform = {
   connected_at: string;
   last_line_at: string | null;
 };
-type MockWaf = { app: string; gaps: string[] };
+type MockWaf = { app: string; instances: { vm: string }[]; gaps: string[] };
 type State = { wafs: MockWaf[]; apps: MockApp[]; names: MockName[]; platforms: MockPlatform[] };
 
 type Change = { label: string; before: string | null; after: string | null };
@@ -271,9 +271,9 @@ function draftPlatform({ action, startup, target, params }: Request, state: Stat
 function draftWaf({ action, target, params }: Request, state: State): Draft | Reply {
   const { vm = "", force } = params ?? {};
   if (!vm || vm.length > 32) return invalid("vm", "requis, 32 caractères au plus");
-  if (!/^waf-/.test(vm)) return invalid("vm", "VM inconnue");
   const waf = state.wafs.find((w) => w.app === target);
   if (!waf) return problem(404, "not_found", { detail: "App absente de l'inventaire." });
+  if (!waf.instances.some((instance) => instance.vm === vm)) return invalid("vm", "VM inconnue");
   if (action === "waf.deploy") {
     if (typeof force !== "boolean") return invalid("force", "requis");
     return {
