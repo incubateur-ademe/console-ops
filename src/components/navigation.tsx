@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, ShieldCheck } from "lucide-react";
+import { AppWindow, History, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -20,6 +20,7 @@ import {
 const ENTRIES = [
   { href: "/apps", label: "Apps", Icon: AppWindow },
   { href: "/waf", label: "WAF", Icon: ShieldCheck },
+  { href: "/history", label: "Historique", Icon: History },
 ];
 
 export function AppSidebar({ children }: { children: React.ReactNode }) {

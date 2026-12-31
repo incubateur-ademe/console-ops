@@ -127,6 +127,47 @@ const events = (secops: boolean, page: number) =>
     ],
   }));
 
+const history = () => [
+  {
+    timestamp: minutesAgo(35),
+    source: "obs-console",
+    actor: "sacha",
+    action: "source.connect",
+    startup: "potager",
+    target: "potager-api",
+    result: "success",
+  },
+  {
+    timestamp: minutesAgo(190),
+    source: "waf-ops",
+    actor: "camille",
+    action: "deployer",
+    startup: "potager",
+    target: "waf-potager-api",
+    result: "failure",
+    details: "La VM n'a pas répondu dans le délai.",
+  },
+  {
+    timestamp: minutesAgo(1500),
+    source: "obs-console",
+    actor: "noa",
+    action: "source.disconnect",
+    startup: "boussole",
+    target: "boussole",
+    result: "denied",
+    error_code: "forbidden",
+  },
+  {
+    timestamp: minutesAgo(4000),
+    source: "waf-ops",
+    actor: "camille",
+    action: "nouvelle.action",
+    startup: null,
+    target: "",
+    result: "interrupted",
+  },
+];
+
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const requestId = String(req.headers["x-request-id"] ?? "");
@@ -158,6 +199,13 @@ createServer((req, res) => {
       return respond(200, { items: apps().filter(visible) });
     case "/v1/wafs":
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
+    case "/v1/history": {
+      const isLastPage = url.searchParams.has("cursor");
+      return respond(200, {
+        items: history().filter((entry) => visible(entry) && (entry.source === "waf-ops") === isLastPage),
+        next_cursor: isLastPage ? null : "next",
+      });
+    }
     case "/v1/waf-logs": {
       const waf = wafs().find((w) => w.app === url.searchParams.get("app"));
       if (!waf || !visible(waf)) return fail(404, "not_found");

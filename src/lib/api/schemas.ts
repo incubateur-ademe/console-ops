@@ -70,3 +70,18 @@ export type Me = z.infer<typeof Me>;
 export type App = z.infer<typeof App>;
 export type Waf = z.infer<typeof Waf>;
 export type WafEvent = z.infer<typeof WafEvent>;
+
+export const HistoryEntry = z.object({
+  timestamp: date,
+  source: z.string(),
+  actor: z.string(),
+  action: z.string(),
+  startup: z.string().nullable(),
+  target: z.string(),
+  result: z.string(),
+  details: z.string().optional(),
+});
+export const History = z.object({
+  items: z.array(HistoryEntry),
+  next_cursor: z.string().nullable(),
+});

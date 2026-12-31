@@ -39,6 +39,46 @@ export function wafStatus(waf: { live: boolean; mode: string }): Status {
   return WAF_MODE.get(waf.mode) ?? { label: "Mode inconnu", tone: "error" };
 }
 
+const ACTION = new Map([
+  ["source.connect", "Branchement des logs"],
+  ["source.disconnect", "Débranchement des logs"],
+  ["platform.connect", "Branchement d'une plateforme"],
+  ["alert.create", "Création d'une alerte"],
+  ["alert.update", "Modification d'une alerte"],
+  ["alert.enable", "Activation d'une alerte"],
+  ["alert.disable", "Coupure d'une alerte"],
+  ["alert.test", "Test d'une alerte"],
+  ["alert.delete", "Suppression d'une alerte"],
+  ["recipient.create", "Ajout d'un destinataire"],
+  ["recipient.delete", "Suppression d'un destinataire"],
+  ["push.subscribe", "Activation des notifications"],
+  ["push.unsubscribe", "Arrêt des notifications"],
+  ["ceiling.set", "Changement de plafond"],
+  ["ceiling.set_max", "Changement du plafond maximal"],
+  ["infra_alert.update", "Modification d'une alerte d'infrastructure"],
+  ["infra_alert.mute", "Coupure d'une alerte d'infrastructure"],
+  ["infra_alert.unmute", "Reprise d'une alerte d'infrastructure"],
+  ["alias.set", "Ajout d'un alias"],
+  ["alias.delete", "Suppression d'un alias"],
+  ["config.rollback", "Retour arrière"],
+  ["waf.provision", "Création d'un WAF"],
+  ["waf.deploy", "Déploiement d'un WAF"],
+  ["provisionner", "Création d'un WAF"],
+  ["deployer", "Déploiement d'un WAF"],
+]);
+
+export const actionLabel = (action: string): string => ACTION.get(action) ?? action;
+
+const RESULT = new Map<string, Status>([
+  ["success", { label: "Réussie", tone: "ok" }],
+  ["failure", { label: "Échouée", tone: "error" }],
+  ["denied", { label: "Refusée", tone: "warning" }],
+  ["interrupted", { label: "Interrompue", tone: "warning" }],
+]);
+
+export const resultStatus = (result: string): Status =>
+  RESULT.get(result) ?? { label: "Résultat inconnu", tone: "error" };
+
 export function failureMessage(code: string): { title: string; hint: string } {
   switch (code) {
     case "not_connected":

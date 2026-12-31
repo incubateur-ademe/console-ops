@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { type ApiResult, callApi, type Relay } from "./client.ts";
 import { pickSessionCookie, resolveRequestId } from "./relay.ts";
-import { Apps, Me, WafEvents, Wafs } from "./schemas.ts";
+import { Apps, History, Me, WafEvents, Wafs } from "./schemas.ts";
 
 const getRelay = cache(async (): Promise<Relay> => {
   const received = await headers();
@@ -34,4 +34,9 @@ export async function getLastDayWafLogs(app: string, cursor?: string) {
   const query = new URLSearchParams({ app, from: new Date(Date.now() - DAY_MS).toISOString() });
   if (cursor) query.set("cursor", cursor);
   return callApi(obsUrl(), `/v1/waf-logs?${query}`, WafEvents, await getRelay());
+}
+
+export async function getHistory(cursor?: string) {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return callApi(obsUrl(), `/v1/history${query}`, History, await getRelay());
 }

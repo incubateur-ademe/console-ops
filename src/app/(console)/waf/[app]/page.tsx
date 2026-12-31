@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ButtonLink } from "@/components/button-link";
 import { Guard } from "@/components/guard";
 import { Loading } from "@/components/loading";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
 import { Field, Fields, Page } from "@/components/page";
+import { Pager } from "@/components/pager";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -150,14 +150,7 @@ async function Requests({ name, cursor }: { name: string; cursor?: string }) {
           ))}
         </ResponsiveTable>
       )}
-      <nav aria-label="Pages de requêtes" className="flex flex-wrap gap-2">
-        {cursor && <ButtonLink href={href}>Revenir aux plus récentes</ButtonLink>}
-        {next_cursor && (
-          <ButtonLink href={`${href}?cursor=${encodeURIComponent(next_cursor)}`}>
-            Afficher les plus anciennes
-          </ButtonLink>
-        )}
-      </nav>
+      <Pager label="Pages de requêtes" href={href} cursor={cursor} nextCursor={next_cursor} />
     </>
   );
 }
