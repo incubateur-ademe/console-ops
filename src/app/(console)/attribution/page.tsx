@@ -28,7 +28,7 @@ async function Names() {
   return (
     <Page
       title="Attribution"
-      subtitle="Liste partielle : seuls les projets suivis dans les logs et ceux de la table des alias apparaissent."
+      subtitle="Liste partielle : un projet Scaleway, Coolify ou WAF n'y figure que s'il a des logs ou un alias."
     >
       <Section
         title="Projets sans startup"
