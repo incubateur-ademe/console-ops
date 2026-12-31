@@ -166,6 +166,25 @@ const history = () => [
     target: "",
     result: "interrupted",
   },
+  {
+    timestamp: minutesAgo(5000),
+    source: "waf-ops",
+    actor: "camille",
+    action: "provision",
+    startup: "potager",
+    target: "waf-potager-api",
+    result: "success",
+  },
+];
+
+const names = () => [
+  { name: "atelier", sources: ["logs"], startups: [], match: "new" },
+  { name: "bibliotheque", sources: ["logs", "waf"], startups: ["bibliotheque"], match: "same_name" },
+  { name: "boussole-prod", sources: ["logs"], startups: ["boussole"], match: "same_name" },
+  { name: "jardins", sources: [], startups: ["boussole", "potager"], match: "alias" },
+  { name: "outils-internes", sources: [], startups: [], match: "unassigned" },
+  { name: "plantations", sources: ["logs"], startups: ["potager"], match: "alias" },
+  { name: "potager", sources: ["logs", "autre"], startups: ["potager"], match: "autre" },
 ];
 
 createServer((req, res) => {
@@ -199,6 +218,8 @@ createServer((req, res) => {
       return respond(200, { items: apps().filter(visible) });
     case "/v1/wafs":
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
+    case "/v1/names":
+      return me.role === "secops" ? respond(200, { items: names() }) : fail(403, "forbidden");
     case "/v1/history": {
       const isLastPage = url.searchParams.has("cursor");
       return respond(200, {

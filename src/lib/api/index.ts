@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { type ApiResult, callApi, type Relay } from "./client.ts";
 import { pickSessionCookie, resolveRequestId } from "./relay.ts";
-import { Apps, History, Me, WafEvents, Wafs } from "./schemas.ts";
+import { Apps, History, Me, Names, WafEvents, Wafs } from "./schemas.ts";
 
 const getRelay = cache(async (): Promise<Relay> => {
   const received = await headers();
@@ -25,6 +25,8 @@ export const getMe = cache(async (): Promise<ApiResult<Me>> => {
 });
 
 export const getApps = cache(async () => callApi(obsUrl(), "/v1/apps", Apps, await getRelay()));
+
+export const getNames = cache(async () => callApi(obsUrl(), "/v1/names", Names, await getRelay()));
 
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 

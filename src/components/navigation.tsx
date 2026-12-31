@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, ArrowLeft, BookOpen, History, type LucideIcon, ShieldCheck } from "lucide-react";
+import { AppWindow, ArrowLeft, BookOpen, History, Link2, type LucideIcon, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DocsSearch } from "@/components/docs/search";
@@ -42,9 +42,14 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
   );
 }
 
-type Props = { account: { name: string; role: string } | null; showPages: boolean; docs: DocsGroup[] };
+type Props = {
+  account: { name: string; role: string } | null;
+  showPages: boolean;
+  showAttribution: boolean;
+  docs: DocsGroup[];
+};
 
-export function AccountMenu({ account, showPages, docs }: Props) {
+export function AccountMenu({ account, showPages, showAttribution, docs }: Props) {
   const inDocs = isActive(usePathname(), "/docs");
   return (
     <>
@@ -77,6 +82,7 @@ export function AccountMenu({ account, showPages, docs }: Props) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {showPages && ENTRIES.map((entry) => <MenuLink key={entry.href} {...entry} />)}
+                {showAttribution && <MenuLink href="/attribution" label="Attribution" Icon={Link2} />}
                 <MenuLink href="/docs" label="Documentation" Icon={BookOpen} />
               </SidebarMenu>
             </SidebarGroupContent>

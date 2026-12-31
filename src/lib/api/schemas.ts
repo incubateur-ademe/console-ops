@@ -64,6 +64,16 @@ export const WafEvents = z.object({
   next_cursor: z.string().nullable(),
 });
 
+export const Name = z.object({
+  name: z.string(),
+  sources: z.array(z.string()),
+  startups: z.array(z.string()),
+  match: z.string(),
+});
+export const Names = z.object({ items: z.array(Name) });
+
+export type Name = z.infer<typeof Name>;
+
 export const Problem = z.object({ code: z.string(), request_id: z.string().optional() });
 
 export type Me = z.infer<typeof Me>;

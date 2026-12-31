@@ -63,11 +63,34 @@ const ACTION = new Map([
   ["config.rollback", "Retour arrière"],
   ["waf.provision", "Création d'un WAF"],
   ["waf.deploy", "Déploiement d'un WAF"],
+  ["provision", "Création d'un WAF"],
   ["provisionner", "Création d'un WAF"],
   ["deployer", "Déploiement d'un WAF"],
 ]);
 
 export const actionLabel = (action: string): string => ACTION.get(action) ?? action;
+
+const MATCH = new Map<string, Status>([
+  ["same_name", { label: "Nom identique", tone: "ok" }],
+  ["alias", { label: "Alias", tone: "ok" }],
+  ["unassigned", { label: "Sans startup", tone: "neutral" }],
+  ["new", { label: "Nouveau", tone: "warning" }],
+]);
+
+export function matchStatus({ match, startups }: { match: string; startups: string[] }): Status {
+  if (match === "alias" && startups.length > 1) return { label: "Projet partagé", tone: "ok" };
+  return MATCH.get(match) ?? { label: "Correspondance inconnue", tone: "error" };
+}
+
+const NAME_SOURCE = new Map([
+  ["scalingo", "Scalingo"],
+  ["scaleway", "Scaleway"],
+  ["coolify", "Coolify"],
+  ["waf", "WAF"],
+  ["logs", "Logs"],
+]);
+
+export const nameSourceLabel = (source: string): string => NAME_SOURCE.get(source) ?? source;
 
 const RESULT = new Map<string, Status>([
   ["success", { label: "Réussie", tone: "ok" }],
