@@ -13,22 +13,28 @@ const REGION_OPTIONS = SCALEWAY_REGIONS.map((value) => ({ value, label: regionLa
 const text = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 
 export function ConnectPlatformButton() {
+  const [params, setParams] = useState<PlatformParams>({ platform: "coolify" });
   return (
     <OperationDialog
       trigger="Brancher une plateforme"
       title="Brancher une plateforme"
       submit="Brancher"
-      outcome={(operationId) => <PlatformCredential operationId={operationId} />}
+      unavailable="Branchement indisponible"
+      outcome={(operationId) => <PlatformCredential operationId={operationId} params={params} />}
       request={{
-        build: (data) => ({
-          action: "platform.connect",
-          startup: text(data, "startup"),
-          target: text(data, "target"),
-          params:
+        build: (data) => {
+          const next: PlatformParams =
             data.get("platform") === "scaleway"
               ? { platform: "scaleway", region: data.get("region") as ScalewayRegion }
-              : { platform: "coolify" },
-        }),
+              : { platform: "coolify" };
+          setParams(next);
+          return {
+            action: "platform.connect",
+            startup: text(data, "startup"),
+            target: text(data, "target"),
+            params: next,
+          };
+        },
         fields: (invalid) => <PlatformFields invalid={invalid} />,
       }}
     />
@@ -44,6 +50,7 @@ export function DisconnectPlatformButton({ platform }: { platform: Platform }) {
       trigger="Débrancher"
       title={`Débrancher ${target}`}
       submit="Débrancher"
+      unavailable="Débranchement indisponible"
       variant="destructive"
       size="sm"
       request={{ action: "platform.disconnect", startup, target, params }}

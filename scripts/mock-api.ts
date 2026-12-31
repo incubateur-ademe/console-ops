@@ -1,7 +1,7 @@
 /**
  * Mock API for local development. Startups and apps are made up.
  * The session cookie value picks the role: secops, team, empty, member or none.
- * OUTAGE=obs or OUTAGE=waf cuts the routes of that API.
+ * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms mimics platforms not in service yet.
  * LATENCY_MS=1500 delays every response by 1.5 seconds.
  * Connecting an app named "unknown…" is refused, and an app name containing "fail" stops the operation.
  */
@@ -241,7 +241,7 @@ const platforms = (): MockPlatform[] => [
   },
 ];
 
-const state = { apps: apps(), names: names(), platforms: platforms() };
+const state = { apps: apps(), names: names(), platforms: OUTAGE === "platforms" ? [] : platforms() };
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, LoaderCircle } from "lucide-react";
+import { CircleAlert, Info, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -29,6 +29,8 @@ type Props = {
   closeHref?: string;
   /** Shown once the operation has succeeded. Escape and outside clicks then no longer close the dialog. */
   outcome?: (operationId: string) => React.ReactNode;
+  /** Title of a neutral message when the API cannot prepare the operation, for a service not deployed everywhere. */
+  unavailable?: string;
   request: PlanRequest | OperationForm;
 };
 
@@ -70,12 +72,12 @@ type State =
 
 const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "not_found"]);
 
-type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome"> & {
+type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome" | "unavailable"> & {
   destructive: boolean;
   onLaunch: (isLaunched: boolean) => void;
 };
 
-function OperationFlow({ title, submit, request, outcome, destructive, onLaunch }: FlowProps) {
+function OperationFlow({ title, submit, request, outcome, unavailable, destructive, onLaunch }: FlowProps) {
   const form = "build" in request ? request : null;
   const [initialRequest] = useState(form ? null : (request as PlanRequest));
   const [state, setState] = useState<State>({ step: "prepare", pending: !form });
@@ -136,7 +138,7 @@ function OperationFlow({ title, submit, request, outcome, destructive, onLaunch 
           }}
         >
           {form.fields(new Set(failure?.fields?.map((field) => field.name)))}
-          {failure && <WriteFailure failure={failure} />}
+          {failure && <PrepareFailure failure={failure} unavailable={unavailable} />}
           <Footer>
             <DialogClose render={<Button variant="outline" />}>Annuler</DialogClose>
             <Button type="submit" disabled={pending}>
@@ -156,7 +158,7 @@ function OperationFlow({ title, submit, request, outcome, destructive, onLaunch 
         )}
         {step === "prepare" && !form && failure && (
           <>
-            <WriteFailure failure={failure} />
+            <PrepareFailure failure={failure} unavailable={unavailable} />
             <Footer>
               <DialogClose render={<Button variant="outline" />}>Fermer</DialogClose>
               {failure.code !== "no_change" && <Button onClick={prepareAgain}>Réessayer</Button>}
@@ -289,6 +291,17 @@ function Review(props: ReviewProps) {
         )}
       </Footer>
     </form>
+  );
+}
+
+function PrepareFailure({ failure, unavailable }: { failure: ApiFailure; unavailable?: string }) {
+  if (!unavailable || failure.code !== "upstream_unavailable") return <WriteFailure failure={failure} />;
+  return (
+    <Alert role="status">
+      <Info />
+      <AlertTitle>{unavailable}</AlertTitle>
+      <AlertDescription>{failure.detail ?? writeFailureMessage(failure.code).hint}</AlertDescription>
+    </Alert>
   );
 }
 

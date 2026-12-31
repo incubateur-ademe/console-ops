@@ -47,7 +47,7 @@ L'API de test sert des startups inventées. La valeur du cookie `_oauth2_proxy_g
 document.cookie = "_oauth2_proxy_gh=team";
 ```
 
-Les valeurs possibles sont `secops`, `team`, `empty` (équipe sans app), `member` et `none`. `OUTAGE=obs` ou `OUTAGE=waf` devant `pnpm mock:api` simule une panne. `LATENCY_MS=1500` retarde chaque réponse de 1,5 seconde.
+Les valeurs possibles sont `secops`, `team`, `empty` (équipe sans app), `member` et `none`. `OUTAGE=obs` ou `OUTAGE=waf` devant `pnpm mock:api` simule une panne. `OUTAGE=platforms` simule des plateformes pas encore en service. `LATENCY_MS=1500` retarde chaque réponse de 1,5 seconde.
 
 Contrôles : `pnpm lint`, `pnpm typecheck`, `pnpm test` et `pnpm build`. `pnpm format` corrige la mise en forme.
 

@@ -204,6 +204,11 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
 }
 
 function draftPlatform({ action, startup, target, params }: Request, state: State): Draft | Reply {
+  if (process.env.OUTAGE === "platforms") {
+    return problem(503, "upstream_unavailable", {
+      detail: "La réception des plateformes n'est pas encore en service.",
+    });
+  }
   const { platform = "", region } = params ?? {};
   if (!startup || !STARTUPS.includes(startup)) return invalid("startup", "Cette startup n'existe pas.");
   if (!target || target.length > 128) return invalid("target", "Le nom est obligatoire.");
@@ -212,34 +217,46 @@ function draftPlatform({ action, startup, target, params }: Request, state: Stat
     return invalid("region", "Région incorrecte.");
   }
   const existing = state.platforms.find((p) => p.platform === platform && p.target === target && p.region === region);
-  const removal = platform === "coolify" ? "Retirez l'agent de l'hôte." : "Supprimez l'export Cockpit du projet.";
+  const coolify = platform === "coolify";
+  const changes = (change: typeof added) => [
+    change(coolify ? "Hôte Coolify" : "Projet Scaleway", target),
+    ...(region ? [change("Région", region)] : []),
+    change("Startup", startup),
+  ];
+  const steps = ["Verrou", "Contrôle des écarts", "Fichiers de la stack", "Prise en compte", "Commit"];
 
   if (action === "platform.disconnect") {
     if (existing?.startup !== startup) return problem(404, "not_found");
     return {
-      changes: [removed("Identifiant d'envoi", target)],
-      notes: ["Les logs déjà reçus restent.", removal],
+      changes: changes(removed),
+      notes: [
+        "L'identifiant d'envoi est révoqué. Les logs déjà reçus sont conservés.",
+        coolify
+          ? "L'agent Vector reste à retirer de l'hôte."
+          : "L'export Cockpit reste à supprimer dans la console Scaleway.",
+      ],
       confirmation: target,
-      steps: ["Contrôle des valeurs", "Identifiant d'envoi"],
+      steps,
       apply: () => {
         state.platforms.splice(state.platforms.indexOf(existing), 1);
       },
     };
   }
-  if (existing) return problem(409, "no_change", { detail: "Cette plateforme est déjà branchée." });
+  if (existing) return problem(409, "no_change", { detail: "Cette branche est déjà connectée." });
   const owners = ownersOf(target);
   return {
-    changes: [
-      added("Plateforme", region ? `${platform}/${region}` : platform),
-      added("Rattachement", startup),
-      added("Identifiant d'envoi", target),
+    changes: changes(added),
+    notes: [
+      "L'identifiant d'envoi se lit une seule fois, dans les 15 minutes qui suivent l'opération.",
+      coolify
+        ? "L'agent Vector reste à installer sur l'hôte."
+        : "L'export Cockpit reste à créer dans la console Scaleway.",
+      ...(owners.length && !owners.includes(startup)
+        ? [`Le nom rattache cette branche à ${owners.join(", ")}. Les logs iront à ${startup}.`]
+        : []),
     ],
-    notes:
-      owners.length && !owners.includes(startup)
-        ? [`Ce nom correspond à une autre startup : ${owners.join(", ")}.`]
-        : [],
     confirmation: null,
-    steps: ["Contrôle des valeurs", "Identifiant d'envoi", "Fichiers de la stack"],
+    steps: [...steps, "Identifiant d'envoi"],
     apply: () => {
       const connected_at = new Date().toISOString();
       state.platforms.push({ platform, target, region, startup, status: "waiting", connected_at, last_line_at: null });
@@ -291,11 +308,18 @@ export function revealCredential(id: string, me: Account): Reply {
     return problem(404, "not_found");
   }
   operation.revealed = true;
-  const fields = [
-    { name: "LOGS_URL", value: "https://logs.example.org/push", secret: false },
-    { name: "LOGS_USER", value: operation.plan.target, secret: false },
-    { name: "LOGS_PASSWORD", value: `mock-${randomUUID()}`, secret: true },
-  ];
+  const secret = `mock-${randomUUID()}`;
+  const fields =
+    operation.plan.params?.platform === "scaleway"
+      ? [
+          { name: "URL", value: "https://logs.example.org/scaleway", secret: false },
+          { name: "Authorization", value: `Basic ${secret}`, secret: true },
+        ]
+      : [
+          { name: "AGENT_PUSH_URL", value: "https://logs.example.org/coolify", secret: false },
+          { name: "AGENT_PUSH_USER", value: "mock-user", secret: false },
+          { name: "AGENT_PUSH_PWD", value: secret, secret: true },
+        ];
   return { status: 200, body: { fields } };
 }
 
@@ -315,6 +339,13 @@ function view(operation: StoredOperation) {
     if (failed && i > failsAt) return { name, result: "skipped", detail: "non exécutée" };
     if (i > done) return { name, result: "pending" };
     if (i === done) return { name, result: "running" };
+    if (plan.action === "platform.disconnect" && name === "Prise en compte") {
+      return {
+        name,
+        result: "skipped",
+        detail: "révocation non vérifiée : la console a redémarré depuis le retrait",
+      };
+    }
     return name === "Message à secops"
       ? { name, result: "no_response", detail: "Le message n'est pas parti. Prévenez secops." }
       : { name, result: "ok" };

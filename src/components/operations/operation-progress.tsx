@@ -64,7 +64,7 @@ export function OperationProgress({ id, outcome }: Props) {
             <li key={step.name} className="flex items-start justify-between gap-3 px-3 py-2">
               <div className="min-w-0 wrap-anywhere">
                 <p>{step.name}</p>
-                {step.detail && step.result !== "skipped" && (
+                {step.detail && (step.result !== "skipped" || operation.status !== "failed") && (
                   <p className="text-muted-foreground text-xs">{step.detail}</p>
                 )}
               </div>

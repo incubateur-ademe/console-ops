@@ -6,12 +6,12 @@ import { CopyButton } from "@/components/copy-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ApiResult } from "@/lib/api/client";
-import type { Credential } from "@/lib/api/schemas";
-import { writeFailureMessage } from "@/lib/labels";
+import type { Credential, PlatformParams } from "@/lib/api/schemas";
+import { regionLabel, writeFailureMessage } from "@/lib/labels";
 import { readCredential } from "./actions";
 import { settle } from "./settle";
 
-export function PlatformCredential({ operationId }: { operationId: string }) {
+export function PlatformCredential({ operationId, params }: { operationId: string; params: PlatformParams }) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ApiResult<Credential> | null>(null);
 
@@ -26,11 +26,26 @@ export function PlatformCredential({ operationId }: { operationId: string }) {
       <h3 className="font-medium">Reste à faire</h3>
       <ol className="flex list-decimal flex-col gap-1 pl-5">
         <li>Affichez l&apos;identifiant d&apos;envoi et copiez ses valeurs.</li>
-        <li>
-          Sur Coolify, installez l&apos;agent de collecte sur l&apos;hôte. Sur Scaleway, créez l&apos;export Cockpit du
-          projet.
-        </li>
-        <li>Renseignez-y les valeurs copiées.</li>
+        {params.platform === "coolify" ? (
+          <>
+            <li>Installez l&apos;agent de collecte sur l&apos;hôte et renseignez-y ces valeurs.</li>
+            <li>
+              Ajoutez <code>AGENT_HOST</code> (nom de l&apos;hôte), <code>AGENT_OWNER</code> (nom de la startup) et{" "}
+              <code>AGENT_ALL_RESOURCES=true</code>.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              Dans Cockpit, créez un export de logs vers une destination OpenTelemetry pour la région{" "}
+              {regionLabel(params.region)}.
+            </li>
+            <li>
+              Renseignez l&apos;URL telle quelle, sans ajouter <code>/v1/logs</code>, puis l&apos;en-tête{" "}
+              <code>Authorization</code>.
+            </li>
+          </>
+        )}
       </ol>
       {result?.ok ? (
         <>
