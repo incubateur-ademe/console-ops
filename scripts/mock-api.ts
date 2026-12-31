@@ -13,6 +13,7 @@ import {
   createPlan,
   getOperation,
   invalid,
+  type MockCeiling,
   type MockInfraAlert,
   type MockPlatform,
   ownersOf,
@@ -20,6 +21,7 @@ import {
   revealCredential,
   SCALINGO_APPS,
   startOperation,
+  TIERS,
 } from "./mock-writes.ts";
 
 const PORT = Number(process.env.PORT ?? 4010);
@@ -322,12 +324,19 @@ const infraAlerts = (): MockInfraAlert[] => [
   },
 ];
 
+const ceilings = (): MockCeiling[] => [
+  { startup: "bibliotheque", tier: 5_000, max_tier: 5_000, current_rate: null },
+  { startup: "boussole", tier: 15_000, max_tier: 30_000, current_rate: 15_000 },
+  { startup: "potager", tier: 5_000, max_tier: 15_000, current_rate: 4_210 },
+];
+
 const state = {
   wafs: wafs(),
   apps: apps(),
   names: names(),
   platforms: OUTAGE === "platforms" ? [] : platforms(),
   infraAlerts: infraAlerts(),
+  ceilings: ceilings(),
 };
 
 createServer(async (req, res) => {
@@ -392,6 +401,8 @@ createServer(async (req, res) => {
       return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
     case "/v1/infra-alerts":
       return me.role === "secops" ? respond(200, { items: state.infraAlerts }) : fail(403, "forbidden");
+    case "/v1/ceilings":
+      return respond(200, { tiers: TIERS, items: state.ceilings.filter(visible) });
     case "/v1/platforms": {
       if (me.role !== "secops") return fail(403, "forbidden");
       const key = (p: MockPlatform) => `${p.platform}/${p.target}`;

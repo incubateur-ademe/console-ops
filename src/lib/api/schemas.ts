@@ -82,6 +82,15 @@ export const InfraAlerts = z.object({ items: z.array(InfraAlert) });
 
 export const MUTE_HOURS = [1, 4, 24] as const;
 
+export const Ceiling = z.object({
+  startup: z.string(),
+  tier: z.number().int(),
+  max_tier: z.number().int(),
+  current_rate: z.number().nullable(),
+});
+export type Ceiling = z.infer<typeof Ceiling>;
+export const Ceilings = z.object({ tiers: z.array(z.number().int()), items: z.array(Ceiling) });
+
 export const Credential = z.object({
   fields: z.array(z.object({ name: z.string(), value: z.string(), secret: z.boolean() })).min(1),
 });
@@ -182,6 +191,11 @@ const vm = z.string().min(1).max(VM_MAX_LENGTH);
 const wafRequest = { startup: z.string().nullable(), target: target.min(1) };
 
 const infraAlertRequest = { startup: z.null(), target: target.min(1) };
+const ceilingRequest = {
+  startup: z.string(),
+  target: target.min(1),
+  params: z.strictObject({ tier: z.number().int().min(1) }),
+};
 
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
@@ -212,6 +226,8 @@ export const PlanRequest = z.discriminatedUnion("action", [
     params: z.strictObject({ hours: z.literal(MUTE_HOURS) }),
   }),
   z.strictObject({ action: z.literal("infra_alert.unmute"), ...infraAlertRequest }),
+  z.strictObject({ action: z.literal("ceiling.set"), ...ceilingRequest }),
+  z.strictObject({ action: z.literal("ceiling.set_max"), ...ceilingRequest }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

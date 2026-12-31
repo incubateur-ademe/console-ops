@@ -1,4 +1,4 @@
-import type { App, InfraAlert, LogLineCheck, Me, Platform } from "./api/schemas.ts";
+import type { App, Ceiling, InfraAlert, LogLineCheck, Me, Platform } from "./api/schemas.ts";
 
 export type Tone = "ok" | "warning" | "error" | "neutral";
 export type Status = { label: string; tone: Tone };
@@ -152,6 +152,15 @@ export function durationLabel(duration: string): string {
 
 const number = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 15 });
 export const formatNumber = (value: number): string => number.format(value);
+
+export const rateLabel = (lines: number): string => `${formatNumber(lines)} lignes par minute`;
+
+export function ceilingStatus({ current_rate, tier }: Ceiling): Status {
+  if (current_rate === null) return { label: "Débit inconnu", tone: "error" };
+  if (current_rate >= tier) return { label: "Plafond atteint", tone: "error" };
+  const percent = `${Math.floor((current_rate / tier) * 100)} % du palier`;
+  return { label: percent, tone: current_rate >= tier * 0.8 ? "warning" : "ok" };
+}
 
 const MATCH = new Map<string, Status>([
   ["same_name", { label: "Nom identique", tone: "ok" }],

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bell,
   BookOpen,
+  Gauge,
   History,
   Link2,
   type LucideIcon,
@@ -32,6 +33,7 @@ import type { DocsGroup } from "@/lib/docs";
 
 const ENTRIES = [
   { href: "/apps", label: "Apps", Icon: AppWindow },
+  { href: "/ceilings", label: "Plafonds", Icon: Gauge },
   { href: "/waf", label: "WAF", Icon: ShieldCheck },
   { href: "/history", label: "Historique", Icon: History },
 ];

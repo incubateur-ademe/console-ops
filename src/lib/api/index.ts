@@ -7,6 +7,7 @@ import { type ApiResult, callApi, type Relay } from "./client.ts";
 import { isSameOrigin, pickSessionCookie, resolveRequestId } from "./relay.ts";
 import {
   Apps,
+  Ceilings,
   Credential,
   History,
   InfraAlerts,
@@ -57,6 +58,8 @@ export const getNames = cache(async () => callApi(obsUrl(), "/v1/names", Names, 
 export const getPlatforms = cache(async () => callApi(obsUrl(), "/v1/platforms", Platforms, await getRelay()));
 
 export const getInfraAlerts = cache(async () => callApi(obsUrl(), "/v1/infra-alerts", InfraAlerts, await getRelay()));
+
+export const getCeilings = cache(async () => callApi(obsUrl(), "/v1/ceilings", Ceilings, await getRelay()));
 
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 

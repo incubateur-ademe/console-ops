@@ -31,12 +31,14 @@ export type MockInfraAlert = {
   muted_until: string | null;
   settings: InfraAlertSettings;
 };
+export type MockCeiling = { startup: string; tier: number; max_tier: number; current_rate: number | null };
 type State = {
   wafs: MockWaf[];
   apps: MockApp[];
   names: MockName[];
   platforms: MockPlatform[];
   infraAlerts: MockInfraAlert[];
+  ceilings: MockCeiling[];
 };
 
 type Change = { label: string; before: string | null; after: string | null };
@@ -52,6 +54,7 @@ type Request = {
     vm?: string;
     force?: boolean;
     hours?: number;
+    tier?: number;
   };
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
@@ -147,6 +150,33 @@ function draftInfraAlert({ action, target, params = {} }: Request, state: State)
   };
 }
 
+export const TIERS = [5_000, 15_000, 30_000];
+
+function draftCeiling({ action, startup, target, params }: Request, state: State): Draft | Reply {
+  const ceiling = state.ceilings.find((c) => c.startup === target);
+  const tier = params?.tier ?? 0;
+  if (!ceiling || startup !== target) return problem(404, "not_found");
+  if (!TIERS.includes(tier)) return invalid("tier", "Ce palier n'existe pas.");
+  const isMax = action === "ceiling.set_max";
+  if (tier === (isMax ? ceiling.max_tier : ceiling.tier)) return problem(409, "no_change");
+  if (!isMax && tier > ceiling.max_tier) return invalid("tier", "Ce palier dépasse le palier maximal.");
+  const change = (label: string, before: number): Change => ({ label, before: String(before), after: String(tier) });
+  const lowers = isMax && tier < ceiling.tier;
+  return {
+    changes: [
+      ...(isMax ? [change("Palier maximal", ceiling.max_tier)] : []),
+      ...(!isMax || lowers ? [change("Palier", ceiling.tier)] : []),
+    ],
+    notes: [],
+    confirmation: null,
+    steps: ["Écriture du plafond", "Prise en compte"],
+    apply: () => {
+      if (isMax) ceiling.max_tier = tier;
+      if (!isMax || lowers) ceiling.tier = tier;
+    },
+  };
+}
+
 function draft(request: Request, me: Account, state: State): Draft | Reply {
   const { action, startup, target } = request;
   const app = state.apps.find((a) => a.name === target);
@@ -168,6 +198,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action.startsWith("infra_alert.")) {
     if (me.role !== "secops") return problem(403, "forbidden");
     return draftInfraAlert(request, state);
+  } else if (action === "ceiling.set" || action === "ceiling.set_max") {
+    const isAllowed = me.role === "secops" || (action === "ceiling.set" && me.startups.includes(target));
+    return isAllowed ? draftCeiling(request, state) : problem(403, "forbidden");
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }
