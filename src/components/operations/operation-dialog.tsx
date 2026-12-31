@@ -7,11 +7,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { ApiFailure, ApiResult } from "@/lib/api/client";
+import type { ApiFailure } from "@/lib/api/client";
 import type { Plan, PlanRequest } from "@/lib/api/schemas";
 import { writeFailureMessage } from "@/lib/labels";
 import { preparePlan, runPlan } from "./actions";
 import { OperationProgress } from "./operation-progress";
+import { settle } from "./settle";
 
 export type OperationForm = {
   fields: (invalid: Set<string>) => React.ReactNode;
@@ -307,12 +308,3 @@ const Footer = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Spinner = () => <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />;
-
-/** A Server Action rejects when the console itself cannot be reached. */
-async function settle<T>(call: Promise<ApiResult<T>>): Promise<ApiResult<T>> {
-  try {
-    return await call;
-  } catch {
-    return { ok: false, code: "unreachable", requestId: "aucun" };
-  }
-}

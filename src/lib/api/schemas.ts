@@ -12,6 +12,7 @@ export const App = z.object({
   name: z.string(),
   startup: z.string().nullable(),
   platform: z.enum(["scalingo", "coolify", "scaleway"]),
+  region: z.string().optional(),
   environment: z.string().optional(),
   source: z.object({
     status: z.enum(["connected", "disconnected", "silent"]),
@@ -25,6 +26,14 @@ export const App = z.object({
   grafana_url: z.url({ protocol: /^https$/ }).optional(),
 });
 export const Apps = z.object({ items: z.array(App) });
+
+export const SCALINGO_REGIONS = ["osc-fr1", "osc-secnum-fr1"] as const;
+export const ScalingoRegion = z.enum(SCALINGO_REGIONS);
+export type ScalingoRegion = z.infer<typeof ScalingoRegion>;
+
+export const ScalingoApp = z.object({ name: z.string(), startup: z.string().nullable(), connected: z.boolean() });
+export type ScalingoApp = z.infer<typeof ScalingoApp>;
+export const ScalingoApps = z.object({ items: z.array(ScalingoApp) });
 
 export const Waf = z.object({
   app: z.string(),
@@ -109,10 +118,12 @@ const target = z.string().max(128);
 
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
-    action: z.enum(["source.connect", "source.disconnect"]),
+    action: z.literal("source.connect"),
     startup: z.string(),
     target,
+    params: z.strictObject({ region: ScalingoRegion }).optional(),
   }),
+  z.strictObject({ action: z.literal("source.disconnect"), startup: z.string(), target }),
   z.strictObject({
     action: z.literal("alias.set"),
     startup: z.null(),

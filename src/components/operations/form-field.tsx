@@ -8,16 +8,20 @@ type Props = {
   invalid: boolean;
   defaultValue?: string;
   maxLength?: number;
-  options?: string[];
+  placeholder?: string;
+  options?: (string | { value: string; label: string })[];
+  onValueChange?: (value: string) => void;
 };
 
-export function FormField({ name, label, hint, invalid, defaultValue, maxLength = 128, options }: Props) {
+export function FormField(props: Props) {
+  const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder, options, onValueChange } = props;
   const id = useId();
   const control = {
     id,
     name,
-    defaultValue,
+    defaultValue: defaultValue ?? (placeholder && options ? "" : undefined),
     required: true,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onValueChange?.(event.target.value),
     "aria-describedby": hint && `${id}-hint`,
     "aria-invalid": invalid || undefined,
   };
@@ -31,14 +35,29 @@ export function FormField({ name, label, hint, invalid, defaultValue, maxLength 
           {...control}
           className="border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 h-8 rounded-lg border bg-transparent px-2 outline-none focus-visible:ring-3"
         >
-          {options.map((option) => (
-            <option key={option} className="bg-popover">
-              {option}
+          {placeholder && (
+            <option value="" disabled className="bg-popover">
+              {placeholder}
             </option>
-          ))}
+          )}
+          {options.map((option) => {
+            const { value, label } = typeof option === "string" ? { value: option, label: option } : option;
+            return (
+              <option key={value} value={value} className="bg-popover">
+                {label}
+              </option>
+            );
+          })}
         </select>
       ) : (
-        <Input {...control} maxLength={maxLength} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        <Input
+          {...control}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
       )}
       {hint && (
         <p id={`${id}-hint`} className="text-muted-foreground text-xs">

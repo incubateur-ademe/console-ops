@@ -1,8 +1,8 @@
 "use client";
 
-import type { App } from "@/lib/api/schemas";
-import { FormField } from "./form-field";
+import type { App, ScalingoRegion } from "@/lib/api/schemas";
 import { OperationDialog } from "./operation-dialog";
+import { ScalingoAppFields } from "./scalingo-app-fields";
 
 type SourceProps = { name: string; startup: string; status: App["source"]["status"] };
 
@@ -39,20 +39,9 @@ export function ConnectAppButton({ ownStartups }: { ownStartups: string[] | null
           action: "source.connect",
           startup: onlyStartup ?? String(data.get("startup")).trim(),
           target: String(data.get("target")).trim(),
+          params: { region: data.get("region") as ScalingoRegion },
         }),
-        fields: (invalid) => (
-          <>
-            <FormField name="target" label="Nom de l'app sur Scalingo" invalid={invalid.has("target")} />
-            {!onlyStartup && (
-              <FormField
-                name="startup"
-                label="Startup"
-                invalid={invalid.has("startup")}
-                options={ownStartups ?? undefined}
-              />
-            )}
-          </>
-        ),
+        fields: (invalid) => <ScalingoAppFields invalid={invalid} ownStartups={ownStartups} />,
       }}
     />
   );

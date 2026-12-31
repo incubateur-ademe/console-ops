@@ -3,18 +3,37 @@ import { randomUUID } from "node:crypto";
 type Json = Record<string, unknown>;
 export type Reply = { status: number; body: unknown };
 type Account = { user: string; role: string; startups: string[] };
-type MockApp = { name: string; startup: string | null; platform: string; source: Json };
+type MockApp = { name: string; startup: string | null; platform: string; region?: string; source: Json };
 type MockName = { name: string; sources: string[]; startups: string[]; match: string };
 type State = { apps: MockApp[]; names: MockName[] };
 
 type Change = { label: string; before: string | null; after: string | null };
 type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
-type Request = { action: string; startup: string | null; target: string; params?: { startups: string[] } };
+type Request = {
+  action: string;
+  startup: string | null;
+  target: string;
+  params?: { startups?: string[]; region?: string };
+};
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean };
 
 const STEP_MS = 1_200;
 const STARTUPS = ["bibliotheque", "boussole", "marelle", "potager"];
+export const SCALINGO_APPS: Record<string, string[]> = {
+  "osc-fr1": [
+    "atelier-front",
+    "boussole-api",
+    "boussole-worker",
+    "essai-sans-equipe",
+    "potager-api",
+    "potager-fail",
+    "potager-preprod",
+    "potager-worker",
+  ],
+  "osc-secnum-fr1": ["bibliotheque-api", "boussole-secnum"],
+};
+export const ownerOf = (name: string) => STARTUPS.find((s) => name === s || name.startsWith(`${s}-`)) ?? null;
 const VALID_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const plans = new Map<string, StoredPlan>();
@@ -52,7 +71,13 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
       if (app && app.source.status !== "disconnected") {
         return problem(409, "no_change", { detail: "Cette app est déjà branchée." });
       }
-      const owner = app ? app.startup : STARTUPS.find((s) => target === s || target.startsWith(`${s}-`));
+      const region = request.params?.region;
+      if (!app && !region) return invalid("params.region", "La région est obligatoire.");
+      if (region && !SCALINGO_APPS[region]) return invalid("params.region", "Cette région n'existe pas.");
+      if (app?.region && region && app.region !== region) {
+        return invalid("params.region", "Cette app est suivie dans une autre région.");
+      }
+      const owner = app ? app.startup : ownerOf(target);
       if (owner !== startup && me.role !== "secops") {
         return problem(404, "not_found", {
           detail: "Cette app n'est pas rattachée à la startup. Demandez à secops de la rattacher.",
@@ -60,7 +85,13 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
       }
       return {
         changes: [
-          ...(app ? [] : [added("App suivie", target), added("Rattachement", String(startup))]),
+          ...(app
+            ? []
+            : [
+                added("App suivie", target),
+                added("Plateforme", `scalingo/${region}`),
+                added("Rattachement", String(startup)),
+              ]),
           added("Compte de dépôt des logs", target),
           added("Drain Scalingo", "logs.example.org"),
         ],
@@ -78,7 +109,7 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
           if (app) app.source = source;
           else {
             const conformity = { status: "no_logs", problems: [] };
-            state.apps.push({ name: target, startup, platform: "scalingo", source, conformity } as MockApp);
+            state.apps.push({ name: target, startup, platform: "scalingo", region, source, conformity } as MockApp);
           }
         },
       };

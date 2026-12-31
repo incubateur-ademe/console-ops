@@ -14,6 +14,8 @@ import {
   type OperationRequest,
   Plan,
   type PlanRequest,
+  ScalingoApps,
+  type ScalingoRegion,
   WafEvents,
   Wafs,
 } from "./schemas.ts";
@@ -37,6 +39,9 @@ export const getMe = cache(async (): Promise<ApiResult<Me>> => {
 });
 
 export const getApps = cache(async () => callApi(obsUrl(), "/v1/apps", Apps, await getRelay()));
+
+export const getScalingoApps = async (region: ScalingoRegion) =>
+  callApi(obsUrl(), `/v1/scalingo/apps?${new URLSearchParams({ region })}`, ScalingoApps, await getRelay());
 
 export const getNames = cache(async () => callApi(obsUrl(), "/v1/names", Names, await getRelay()));
 

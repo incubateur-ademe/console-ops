@@ -9,6 +9,13 @@ export const PLATFORM: Record<App["platform"], string> = {
   scaleway: "Scaleway",
 };
 
+const REGION = new Map([
+  ["osc-fr1", "France (osc-fr1)"],
+  ["osc-secnum-fr1", "France SecNumCloud (osc-secnum-fr1)"],
+]);
+
+export const regionLabel = (region: string): string => REGION.get(region) ?? region;
+
 export const SOURCE: Record<App["source"]["status"], Status> = {
   connected: { label: "Branchée", tone: "ok" },
   silent: { label: "En attente", tone: "warning" },

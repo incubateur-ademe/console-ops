@@ -7,7 +7,7 @@ import { Field, Fields, Page } from "@/components/page";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApps } from "@/lib/api";
-import { CONFORMITY, formatDate, PLATFORM, SOURCE } from "@/lib/labels";
+import { CONFORMITY, formatDate, PLATFORM, regionLabel, SOURCE } from "@/lib/labels";
 import { decodeSegment } from "@/lib/segment";
 
 const PARENT = { label: "Apps", href: "/apps" };
@@ -64,6 +64,7 @@ async function AppDetails({ name }: { name: string }) {
             <Field name="Dernière ligne reçue">
               {app.source.last_line_at ? formatDate(app.source.last_line_at) : "Aucune"}
             </Field>
+            {app.region && <Field name="Région">{regionLabel(app.region)}</Field>}
             {app.grafana_url && (
               <Field name="Logs">
                 <a href={app.grafana_url} className="underline underline-offset-4">

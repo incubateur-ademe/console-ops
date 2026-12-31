@@ -7,7 +7,7 @@
  */
 import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
-import { createPlan, getOperation, type Reply, startOperation } from "./mock-writes.ts";
+import { createPlan, getOperation, ownerOf, type Reply, SCALINGO_APPS, startOperation } from "./mock-writes.ts";
 
 const PORT = Number(process.env.PORT ?? 4010);
 const OUTAGE = process.env.OUTAGE;
@@ -27,6 +27,7 @@ const apps = () => [
     name: "potager-api",
     startup: "potager",
     platform: "scalingo",
+    region: "osc-fr1",
     environment: "production",
     source: { status: "connected", last_line_at: minutesAgo(2) },
     conformity: { status: "conform", problems: [], checked_at: minutesAgo(30) },
@@ -51,6 +52,7 @@ const apps = () => [
     name: "potager-worker",
     startup: "potager",
     platform: "scalingo",
+    region: "osc-fr1",
     environment: "production",
     source: { status: "disconnected", last_line_at: null },
     conformity: { status: "no_logs", problems: [] },
@@ -66,6 +68,7 @@ const apps = () => [
     name: "essai-sans-equipe",
     startup: null,
     platform: "scalingo",
+    region: "osc-fr1",
     source: { status: "connected", last_line_at: minutesAgo(12) },
     conformity: { status: "no_logs", problems: [] },
   },
@@ -240,6 +243,16 @@ createServer(async (req, res) => {
   switch (url.pathname) {
     case "/v1/apps":
       return respond(200, { items: state.apps.filter(visible) });
+    case "/v1/scalingo/apps": {
+      const names = SCALINGO_APPS[url.searchParams.get("region") ?? ""];
+      if (!names) return fail(422, "invalid_params");
+      const items = names.map((name) => {
+        const tracked = state.apps.find((app) => app.name === name);
+        const connected = tracked !== undefined && tracked.source.status !== "disconnected";
+        return { name, startup: tracked ? tracked.startup : ownerOf(name), connected };
+      });
+      return respond(200, { items: items.filter(visible) });
+    }
     case "/v1/wafs":
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
     case "/v1/names":
