@@ -13,6 +13,7 @@ import {
   createPlan,
   getOperation,
   invalid,
+  type MockInfraAlert,
   type MockPlatform,
   ownersOf,
   type Reply,
@@ -245,7 +246,89 @@ const platforms = (): MockPlatform[] => [
   },
 ];
 
-const state = { wafs: wafs(), apps: apps(), names: names(), platforms: OUTAGE === "platforms" ? [] : platforms() };
+const infraAlerts = (): MockInfraAlert[] => [
+  {
+    name: "DisquePresquePlein",
+    editable: true,
+    state: "firing",
+    since: minutesAgo(95),
+    muted_until: null,
+    settings: {
+      threshold: 0.15,
+      for: "10m",
+      severity: "critical",
+      message: "Il reste moins de 15 % d'espace sur un disque.",
+      runbook: "Supprimer les fichiers temporaires.\nAgrandir le volume si besoin.",
+      query: "disk_free_ratio < 0.15",
+    },
+  },
+  {
+    name: "ServiceInjoignable",
+    editable: true,
+    state: "ok",
+    muted_until: null,
+    settings: {
+      threshold: null,
+      for: "1h",
+      severity: "warning",
+      message: "Un service ne répond plus.",
+      runbook: "Consulter les journaux du service.",
+      query: "up == 0",
+    },
+  },
+  {
+    name: "MemoireSaturee",
+    editable: true,
+    state: "pending",
+    since: minutesAgo(3),
+    muted_until: new Date(Date.now() + 3 * 60 * 60_000).toISOString(),
+    settings: {
+      threshold: 90,
+      for: "5m",
+      severity: "warning",
+      message: "La mémoire d'une machine est presque pleine.",
+      runbook: "",
+      query: "memory_used_percent > 90",
+    },
+  },
+  {
+    name: "CertificatExpire",
+    editable: true,
+    state: "unknown",
+    muted_until: null,
+    settings: {
+      threshold: 14,
+      for: "1h",
+      severity: "warning",
+      message: "Un certificat expire bientôt.",
+      runbook: "Renouveler le certificat.",
+      query: "certificate_days_left < 14",
+    },
+  },
+  {
+    name: "Watchdog",
+    editable: false,
+    state: "firing",
+    since: minutesAgo(9_000),
+    muted_until: null,
+    settings: {
+      threshold: null,
+      for: "0s",
+      severity: "none",
+      message: "Alerte toujours active : son silence révèle une panne.",
+      runbook: "",
+      query: "vector(1)",
+    },
+  },
+];
+
+const state = {
+  wafs: wafs(),
+  apps: apps(),
+  names: names(),
+  platforms: OUTAGE === "platforms" ? [] : platforms(),
+  infraAlerts: infraAlerts(),
+};
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -307,6 +390,8 @@ createServer(async (req, res) => {
       return respond(200, { checked_at: minutesAgo(4), items: state.wafs.filter(visible) });
     case "/v1/names":
       return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
+    case "/v1/infra-alerts":
+      return me.role === "secops" ? respond(200, { items: state.infraAlerts }) : fail(403, "forbidden");
     case "/v1/platforms": {
       if (me.role !== "secops") return fail(403, "forbidden");
       const key = (p: MockPlatform) => `${p.platform}/${p.target}`;

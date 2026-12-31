@@ -9,6 +9,7 @@ import {
   Apps,
   Credential,
   History,
+  InfraAlerts,
   LogLineCheck,
   Me,
   Names,
@@ -54,6 +55,8 @@ export const getScalingoApps = async (region: ScalingoRegion) =>
 export const getNames = cache(async () => callApi(obsUrl(), "/v1/names", Names, await getRelay()));
 
 export const getPlatforms = cache(async () => callApi(obsUrl(), "/v1/platforms", Platforms, await getRelay()));
+
+export const getInfraAlerts = cache(async () => callApi(obsUrl(), "/v1/infra-alerts", InfraAlerts, await getRelay()));
 
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 

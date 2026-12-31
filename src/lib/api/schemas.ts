@@ -62,6 +62,26 @@ export const Platform = z.discriminatedUnion("platform", [
 export type Platform = z.infer<typeof Platform>;
 export const Platforms = z.object({ items: z.array(Platform) });
 
+export const InfraAlert = z.object({
+  name: z.string(),
+  editable: z.boolean(),
+  state: z.string(),
+  since: date.optional(),
+  muted_until: date.nullable(),
+  settings: z.object({
+    threshold: z.number().nullable(),
+    for: z.string(),
+    severity: z.string(),
+    message: z.string(),
+    runbook: z.string(),
+    query: z.string(),
+  }),
+});
+export type InfraAlert = z.infer<typeof InfraAlert>;
+export const InfraAlerts = z.object({ items: z.array(InfraAlert) });
+
+export const MUTE_HOURS = [1, 4, 24] as const;
+
 export const Credential = z.object({
   fields: z.array(z.object({ name: z.string(), value: z.string(), secret: z.boolean() })).min(1),
 });
@@ -161,6 +181,8 @@ const VM_MAX_LENGTH = 32;
 const vm = z.string().min(1).max(VM_MAX_LENGTH);
 const wafRequest = { startup: z.string().nullable(), target: target.min(1) };
 
+const infraAlertRequest = { startup: z.null(), target: target.min(1) };
+
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("source.connect"),
@@ -184,6 +206,12 @@ export const PlanRequest = z.discriminatedUnion("action", [
     ...wafRequest,
     params: z.strictObject({ vm, force: z.boolean() }),
   }),
+  z.strictObject({
+    action: z.literal("infra_alert.mute"),
+    ...infraAlertRequest,
+    params: z.strictObject({ hours: z.literal(MUTE_HOURS) }),
+  }),
+  z.strictObject({ action: z.literal("infra_alert.unmute"), ...infraAlertRequest }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

@@ -15,7 +15,29 @@ export type MockPlatform = {
   last_line_at: string | null;
 };
 type MockWaf = { app: string; instances: { vm: string }[]; gaps: string[] };
-type State = { wafs: MockWaf[]; apps: MockApp[]; names: MockName[]; platforms: MockPlatform[] };
+type InfraAlertSettings = {
+  threshold: number | null;
+  for: string;
+  severity: string;
+  message: string;
+  runbook: string;
+  query: string;
+};
+export type MockInfraAlert = {
+  name: string;
+  editable: boolean;
+  state: string;
+  since?: string;
+  muted_until: string | null;
+  settings: InfraAlertSettings;
+};
+type State = {
+  wafs: MockWaf[];
+  apps: MockApp[];
+  names: MockName[];
+  platforms: MockPlatform[];
+  infraAlerts: MockInfraAlert[];
+};
 
 type Change = { label: string; before: string | null; after: string | null };
 type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
@@ -23,7 +45,14 @@ type Request = {
   action: string;
   startup: string | null;
   target: string;
-  params?: { startups?: string[]; region?: string; platform?: string; vm?: string; force?: boolean };
+  params?: {
+    startups?: string[];
+    region?: string;
+    platform?: string;
+    vm?: string;
+    force?: boolean;
+    hours?: number;
+  };
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
@@ -86,6 +115,38 @@ export function checkLogLine({ line }: { line: string }): Reply {
 const added = (label: string, after: string): Change => ({ label, before: null, after });
 const removed = (label: string, before: string): Change => ({ label, before, after: null });
 
+const HOUR_MS = 60 * 60 * 1000;
+
+function draftInfraAlert({ action, target, params = {} }: Request, state: State): Draft | Reply {
+  const alert = state.infraAlerts.find((a) => a.name === target);
+  if (!alert) return problem(404, "not_found", { detail: "Aucune alerte ne porte ce nom." });
+  if (!alert.editable) return invalid("target", "Cette alerte ne se modifie pas.");
+  const plan = { notes: [] as string[], confirmation: null, steps: ["Silence dans Alertmanager"] };
+
+  if (action === "infra_alert.mute") {
+    const until = new Date(Date.now() + (params.hours ?? 1) * HOUR_MS).toISOString();
+    return {
+      ...plan,
+      changes: [added("Coupure", `${params.hours} h`)],
+      notes: alert.muted_until
+        ? ["Cette alerte est déjà coupée. La nouvelle durée part de maintenant et remplace l'ancienne."]
+        : [],
+      apply: () => {
+        alert.muted_until = until;
+      },
+    };
+  }
+  if (action !== "infra_alert.unmute") return invalid("action", "Cette action n'existe pas.");
+  if (!alert.muted_until) return problem(409, "no_change", { detail: "Cette alerte n'est pas coupée." });
+  return {
+    ...plan,
+    changes: [removed("Coupure", "en cours")],
+    apply: () => {
+      alert.muted_until = null;
+    },
+  };
+}
+
 function draft(request: Request, me: Account, state: State): Draft | Reply {
   const { action, startup, target } = request;
   const app = state.apps.find((a) => a.name === target);
@@ -104,6 +165,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action === "waf.provision" || action === "waf.deploy") {
     if (me.role !== "secops") return problem(403, "forbidden");
     return draftWaf(request, state);
+  } else if (action.startsWith("infra_alert.")) {
+    if (me.role !== "secops") return problem(403, "forbidden");
+    return draftInfraAlert(request, state);
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }

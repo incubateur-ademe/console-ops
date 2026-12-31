@@ -1,6 +1,16 @@
 "use client";
 
-import { AppWindow, ArrowLeft, BookOpen, History, Link2, type LucideIcon, Server, ShieldCheck } from "lucide-react";
+import {
+  AppWindow,
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  History,
+  Link2,
+  type LucideIcon,
+  Server,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DocsSearch } from "@/components/docs/search";
@@ -84,6 +94,7 @@ export function AccountMenu({ account, showPages, showSecopsPages, docs }: Props
                 {showPages && ENTRIES.map((entry) => <MenuLink key={entry.href} {...entry} />)}
                 {showSecopsPages && (
                   <>
+                    <MenuLink href="/alerts" label="Alertes" Icon={Bell} />
                     <MenuLink href="/platforms" label="Plateformes" Icon={Server} />
                     <MenuLink href="/attribution" label="Attribution" Icon={Link2} />
                   </>

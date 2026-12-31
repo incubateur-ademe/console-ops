@@ -1,4 +1,4 @@
-import type { App, LogLineCheck, Me, Platform } from "./api/schemas.ts";
+import type { App, InfraAlert, LogLineCheck, Me, Platform } from "./api/schemas.ts";
 
 export type Tone = "ok" | "warning" | "error" | "neutral";
 export type Status = { label: string; tone: Tone };
@@ -92,6 +92,45 @@ const ACTION = new Map([
 ]);
 
 export const actionLabel = (action: string): string => ACTION.get(action) ?? action;
+
+const INFRA_ALERT = new Map<string, Status>([
+  ["ok", { label: "Normale", tone: "ok" }],
+  ["pending", { label: "En attente", tone: "warning" }],
+  ["firing", { label: "Déclenchée", tone: "error" }],
+  ["unknown", { label: "Pas encore évaluée", tone: "neutral" }],
+]);
+
+/** The one alert that cannot be edited fires all the time: its silence reveals an outage. */
+export function infraAlertStatus({ state, editable }: Pick<InfraAlert, "state" | "editable">): Status {
+  const status = INFRA_ALERT.get(state);
+  if (!status) return { label: "État inconnu", tone: "error" };
+  if (editable || state === "unknown") return status;
+  return state === "firing" ? { label: "Active", tone: "ok" } : { label: "Arrêtée", tone: "error" };
+}
+
+const SEVERITY = new Map([
+  ["critical", "Critique"],
+  ["warning", "Avertissement"],
+  ["none", "Aucune"],
+]);
+
+export const severityLabel = (severity: string): string => SEVERITY.get(severity) ?? (severity || "Inconnue");
+
+const DURATION_UNIT = new Map([
+  ["s", "seconde"],
+  ["m", "minute"],
+  ["h", "heure"],
+  ["d", "jour"],
+]);
+
+export function durationLabel(duration: string): string {
+  const [, count, unit] = /^(\d+)([smhd])$/.exec(duration) ?? [];
+  if (!count || !unit) return duration;
+  return `${count} ${DURATION_UNIT.get(unit)}${Number(count) > 1 ? "s" : ""}`;
+}
+
+const number = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 15 });
+export const formatNumber = (value: number): string => number.format(value);
 
 const MATCH = new Map<string, Status>([
   ["same_name", { label: "Nom identique", tone: "ok" }],
