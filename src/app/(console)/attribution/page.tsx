@@ -61,7 +61,7 @@ function Section({ title, empty, names, showStartups = false }: SectionProps) {
             <ResponsiveRow key={name.name}>
               <ResponsiveCell className="font-medium wrap-anywhere">{name.name}</ResponsiveCell>
               {showStartups && (
-                <ResponsiveCell label="Startup" className="whitespace-normal wrap-anywhere">
+                <ResponsiveCell label="Startup" className="whitespace-normal max-md:wrap-anywhere">
                   {name.startups.join(", ")}
                 </ResponsiveCell>
               )}
