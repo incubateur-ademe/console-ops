@@ -14,11 +14,6 @@
     ]
   },
   "permissions": {
-    "deny": [
-      "Read(./**/.env)",
-      "Read(./**/.env.local)",
-      "Edit(./**/.env)",
-      "Edit(./**/.env.local)"
-    ]
+    "deny": ["Read(./**/.env)", "Read(./**/.env.local)", "Edit(./**/.env)", "Edit(./**/.env.local)"]
   }
 }

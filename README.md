@@ -8,11 +8,11 @@ La console est une app Next.js sans base de données ni secret. Elle lit deux AP
 
 Un oauth2-proxy placé devant la console gère la connexion GitHub. La console transmet le cookie de session aux deux API, qui vérifient l'identité et filtrent les données. Les en-têtes d'identité reçus du navigateur sont ignorés.
 
-| Rôle | Accès |
-|---|---|
-| `secops` | Toutes les startups |
-| `team` | Les startups de l'équipe |
-| `member`, `none` | L'accueil |
+| Rôle             | Accès                    |
+| ---------------- | ------------------------ |
+| `secops`         | Toutes les startups      |
+| `team`           | Les startups de l'équipe |
+| `member`, `none` | L'accueil                |
 
 Quand une API est en panne, les pages qui dépendent de l'autre restent utilisables.
 
@@ -25,39 +25,39 @@ pnpm install
 cp .env.example .env.local
 ```
 
-Lancer l'API factice et la console dans deux terminaux :
+Lancer l'API de test et la console dans deux terminaux :
 
 ```bash
-pnpm api:factice
+pnpm mock:api
 ```
 
 ```bash
 pnpm dev
 ```
 
-L'API factice sert des startups inventées. La valeur du cookie `_oauth2_proxy_gh` choisit le rôle, à poser depuis la console du navigateur :
+L'API de test sert des startups inventées. La valeur du cookie `_oauth2_proxy_gh` choisit le rôle, à poser depuis la console du navigateur :
 
 ```js
-document.cookie = "_oauth2_proxy_gh=team"
+document.cookie = "_oauth2_proxy_gh=team";
 ```
 
-Les valeurs possibles sont `secops`, `team`, `vide` (équipe sans app), `member` et `none`. `PANNE=obs` ou `PANNE=waf` devant `pnpm api:factice` simule une panne.
+Les valeurs possibles sont `secops`, `team`, `empty` (équipe sans app), `member` et `none`. `OUTAGE=obs` ou `OUTAGE=waf` devant `pnpm mock:api` simule une panne. `LATENCY_MS=1500` retarde chaque réponse de 1,5 seconde.
 
-Contrôles : `pnpm lint`, `pnpm typecheck`, `pnpm test` et `pnpm build`.
+Contrôles : `pnpm lint`, `pnpm typecheck`, `pnpm test` et `pnpm build`. `pnpm format` corrige la mise en forme.
 
 ## Configuration
 
-| Variable | Rôle |
-|---|---|
-| `OBS_CONSOLE_URL` | Adresse de l'API `obs-console` |
-| `WAF_OPS_URL` | Adresse de l'API `waf-ops` |
-| `COOKIE_SESSION` | Nom du cookie d'oauth2-proxy, `_oauth2_proxy_gh` par défaut |
-| `DEMANDE_URL` | Adresse du formulaire de demande à secops, facultative |
+| Variable              | Rôle                                                        |
+| --------------------- | ----------------------------------------------------------- |
+| `OBS_CONSOLE_URL`     | Adresse de l'API `obs-console`                              |
+| `WAF_OPS_URL`         | Adresse de l'API `waf-ops`                                  |
+| `SESSION_COOKIE_NAME` | Nom du cookie d'oauth2-proxy, `_oauth2_proxy_gh` par défaut |
+| `DEMANDE_OPS_URL`     | Adresse du formulaire de demande à secops, facultative      |
 
 Ces variables sont lues au démarrage du serveur, jamais au build.
 
 ## Déploiement
 
-Le `Dockerfile` produit une image qui écoute sur le port 3000. `/sante` répond `ok` sans interroger les API.
+Le `Dockerfile` produit une image qui écoute sur le port 3000. `/healthz` répond `ok` sans interroger les API.
 
 La console ne doit pas être joignable sans passer par oauth2-proxy.

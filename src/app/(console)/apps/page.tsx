@@ -1,56 +1,56 @@
 import type { Metadata } from "next";
-import { Garde } from "@/components/garde";
-import { Echec, Vide } from "@/components/messages";
+import { FilterableTable } from "@/components/filterable-table";
+import { Guard } from "@/components/guard";
+import { EmptyMessage, FailureMessage } from "@/components/messages";
 import { Page } from "@/components/page";
-import { TableFiltrable } from "@/components/table-filtrable";
-import { lireApps } from "@/lib/api";
-import type { Moi } from "@/lib/api/schemas";
-import { CONFORMITE, dateEnToutesLettres, PLATEFORME, SOURCE } from "@/lib/libelles";
+import { getApps } from "@/lib/api";
+import type { Me } from "@/lib/api/schemas";
+import { CONFORMITY, formatDate, PLATFORM, SOURCE } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Apps" };
 
-export default function PageApps() {
+export default function AppsPage() {
   return (
-    <Garde titre="Apps">
-      {(moi) => (
-        <Page titre="Apps">
-          <Liste moi={moi} />
+    <Guard title="Apps">
+      {(me) => (
+        <Page title="Apps">
+          <AppList me={me} />
         </Page>
       )}
-    </Garde>
+    </Guard>
   );
 }
 
-async function Liste({ moi }: { moi: Moi }) {
-  const apps = await lireApps();
-  if (!apps.ok) return <Echec echec={apps} quoi="Liste des apps" />;
+async function AppList({ me }: { me: Me }) {
+  const apps = await getApps();
+  if (!apps.ok) return <FailureMessage failure={apps} subject="Liste des apps" />;
   if (apps.data.items.length === 0) {
-    return <Vide titre="Aucune app">Demandez à secops d&apos;ajouter votre projet.</Vide>;
+    return <EmptyMessage title="Aucune app">Demandez à secops d&apos;ajouter votre projet.</EmptyMessage>;
   }
 
-  const secops = moi.role === "secops";
-  const avecStartup = secops || moi.startups.length > 1;
+  const isSecops = me.role === "secops";
+  const showStartup = isSecops || me.startups.length > 1;
   return (
-    <TableFiltrable
-      filtre={secops ? "Filtrer par app, startup ou plateforme" : undefined}
-      aucun="Aucune app ne correspond à ce filtre"
-      colonnes={[
+    <FilterableTable
+      filterLabel={isSecops ? "Filtrer par app, startup ou plateforme" : undefined}
+      noMatch="Aucune app ne correspond à ce filtre"
+      columns={[
         "App",
-        ...(avecStartup ? ["Startup"] : []),
+        ...(showStartup ? ["Startup"] : []),
         "Source de logs",
         "Logs applicatifs",
         "Dernière ligne reçue",
       ]}
-      lignes={apps.data.items.map((app) => ({
-        cle: `${app.platform}/${app.name}`,
-        nom: app.name,
-        precision: [PLATEFORME[app.platform], app.environment].filter(Boolean).join(", "),
+      rows={apps.data.items.map((app) => ({
+        key: `${app.platform}/${app.name}`,
+        name: app.name,
+        detail: [PLATFORM[app.platform], app.environment].filter(Boolean).join(", "),
         href: `/apps/${encodeURIComponent(app.name)}`,
-        cellules: [
-          ...(avecStartup ? [app.startup ?? "Non attribuée"] : []),
+        cells: [
+          ...(showStartup ? [app.startup ?? "Non attribuée"] : []),
           SOURCE[app.source.status],
-          CONFORMITE[app.conformity.status],
-          app.source.last_line_at ? dateEnToutesLettres(app.source.last_line_at) : "Aucune",
+          CONFORMITY[app.conformity.status],
+          app.source.last_line_at ? formatDate(app.source.last_line_at) : "Aucune",
         ],
       }))}
     />

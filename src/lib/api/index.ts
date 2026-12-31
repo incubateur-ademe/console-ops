@@ -2,37 +2,36 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { cache } from "react";
-import { appeler, type Relais, type Resultat } from "./appel.ts";
-import { cookieDeSession, identifiantDeRequete } from "./relais.ts";
-import { Apps, EvenementsWaf, Moi, Wafs } from "./schemas.ts";
+import { type ApiResult, callApi, type Relay } from "./client.ts";
+import { pickSessionCookie, resolveRequestId } from "./relay.ts";
+import { Apps, Me, WafEvents, Wafs } from "./schemas.ts";
 
-const relais = cache(async (): Promise<Relais> => {
-  const recus = await headers();
+const getRelay = cache(async (): Promise<Relay> => {
+  const received = await headers();
   return {
-    cookie: cookieDeSession(recus.get("cookie"), process.env.COOKIE_SESSION ?? "_oauth2_proxy_gh"),
-    requete: identifiantDeRequete(recus.get("x-request-id")),
+    cookie: pickSessionCookie(received.get("cookie"), process.env.SESSION_COOKIE_NAME ?? "_oauth2_proxy_gh"),
+    requestId: resolveRequestId(received.get("x-request-id")),
   };
 });
 
-const obs = () => process.env.OBS_CONSOLE_URL;
-const waf = () => process.env.WAF_OPS_URL;
+const obsUrl = () => process.env.OBS_CONSOLE_URL;
+const wafUrl = () => process.env.WAF_OPS_URL;
 
-/** Les deux API calculent le même rôle : l'une prend le relais quand l'autre est en panne. */
-export const lireMoi = cache(async (): Promise<Resultat<Moi>> => {
-  const r = await relais();
-  const moi = await appeler(obs(), "/v1/me", Moi, r);
-  return !moi.ok && moi.code === "unreachable" ? appeler(waf(), "/v1/me", Moi, r) : moi;
+/** Both APIs compute the same role, so one takes over when the other is down. */
+export const getMe = cache(async (): Promise<ApiResult<Me>> => {
+  const relay = await getRelay();
+  const me = await callApi(obsUrl(), "/v1/me", Me, relay);
+  return !me.ok && me.code === "unreachable" ? callApi(wafUrl(), "/v1/me", Me, relay) : me;
 });
 
-export const lireApps = cache(async () => appeler(obs(), "/v1/apps", Apps, await relais()));
+export const getApps = cache(async () => callApi(obsUrl(), "/v1/apps", Apps, await getRelay()));
 
-export const lireWafs = cache(async () => appeler(waf(), "/v1/wafs", Wafs, await relais()));
+export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 
-const JOUR_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Requêtes des dernières 24 heures. */
-export async function lireLogsWaf(app: string, suite?: string) {
-  const q = new URLSearchParams({ app, from: new Date(Date.now() - JOUR_MS).toISOString() });
-  if (suite) q.set("cursor", suite);
-  return appeler(obs(), `/v1/waf-logs?${q}`, EvenementsWaf, await relais());
+export async function getLastDayWafLogs(app: string, cursor?: string) {
+  const query = new URLSearchParams({ app, from: new Date(Date.now() - DAY_MS).toISOString() });
+  if (cursor) query.set("cursor", cursor);
+  return callApi(obsUrl(), `/v1/waf-logs?${query}`, WafEvents, await getRelay());
 }

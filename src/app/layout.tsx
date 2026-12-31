@@ -1,7 +1,10 @@
-import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
+import { Public_Sans } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
+
+const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
 
 export const metadata: Metadata = {
   title: { default: "Console OPS", template: "%s, Console OPS" },
@@ -10,7 +13,11 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={GeistSans.variable}>
+    <html lang="fr" className={`dark ${publicSans.variable}`} suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static script, it must run before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <TooltipProvider>{children}</TooltipProvider>
       </body>

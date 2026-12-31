@@ -1,43 +1,43 @@
 #!/bin/sh
-# Hook PreToolUse : bloque l'accès aux fichiers .env, sauf .env.example.
-# Garde-fou contre l'accès par erreur : une commande qui construit le nom du fichier passe.
-# Sortie 2 = appel bloqué, message sur stderr.
+# PreToolUse hook: blocks access to .env files, except .env.example.
+# Guards against accidental access: a command that builds the file name gets through.
+# Exit 2 = call blocked, message on stderr.
 
 set -u
 
-bloquer() {
-  printf '%s\n' "BLOQUÉ : $1. Les fichiers .env contiennent des secrets, seul .env.example est permis." >&2
+block() {
+  printf '%s\n' "BLOCKED: $1. .env files hold secrets, only .env.example is allowed." >&2
   exit 2
 }
 
-command -v jq >/dev/null 2>&1 || bloquer "jq est absent, installez-le"
+command -v jq >/dev/null 2>&1 || block "jq is missing, install it"
 
 input=$(cat)
-tool=$(printf '%s' "$input" | jq -er '.tool_name | strings') || bloquer "entrée illisible"
+tool=$(printf '%s' "$input" | jq -er '.tool_name | strings') || block "unreadable input"
 
 case "$tool" in
   Read|Write|Edit|NotebookEdit)
-    cible=$(printf '%s' "$input" | jq -er '.tool_input | .file_path // .notebook_path | strings') \
-      || bloquer "chemin illisible"
-    cible=$(basename -- "$cible")
+    target=$(printf '%s' "$input" | jq -er '.tool_input | .file_path // .notebook_path | strings') \
+      || block "unreadable path"
+    target=$(basename -- "$target")
     ;;
   Grep)
-    cible=$(printf '%s' "$input" | jq -er '.tool_input | [.path, .glob] | map(strings) | join("\n")') \
-      || bloquer "recherche illisible"
+    target=$(printf '%s' "$input" | jq -er '.tool_input | [.path, .glob] | map(strings) | join("\n")') \
+      || block "unreadable search"
     ;;
   Bash)
-    cible=$(printf '%s' "$input" | jq -er '.tool_input.command | strings') || bloquer "commande illisible"
+    target=$(printf '%s' "$input" | jq -er '.tool_input.command | strings') || block "unreadable command"
     ;;
   *) exit 0 ;;
 esac
 
-if printf '%s\n' "$cible" \
+if printf '%s\n' "$target" \
   | tr -d "\"'\\\\" \
   | tr 'A-Z' 'a-z' \
   | tr -c 'a-z0-9_.*?[]\n-' '\n' \
   | grep -E '^\.(env([.*?[]|$)|e?n?[*?[])' \
   | grep -qvx '\.env\.example'; then
-  bloquer "$tool vise un fichier .env"
+  block "$tool targets a .env file"
 fi
 
 exit 0

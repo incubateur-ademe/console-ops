@@ -1,38 +1,38 @@
 import { CircleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import type { Echec as TypeEchec } from "@/lib/api/appel";
-import { messageEchec } from "@/lib/libelles";
+import type { ApiFailure } from "@/lib/api/client";
+import { failureMessage } from "@/lib/labels";
 
-export function Vide({ titre, children }: { titre: string; children?: React.ReactNode }) {
+export function EmptyMessage({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <Empty className="border border-dashed">
       <EmptyHeader>
-        <EmptyTitle>{titre}</EmptyTitle>
+        <EmptyTitle>{title}</EmptyTitle>
         {children && <EmptyDescription>{children}</EmptyDescription>}
       </EmptyHeader>
     </Empty>
   );
 }
 
-export function Echec({ echec, quoi }: { echec: TypeEchec; quoi?: string }) {
-  const { titre, suite } = messageEchec(echec.code);
+export function FailureMessage({ failure, subject }: { failure: ApiFailure; subject?: string }) {
+  const { title, hint } = failureMessage(failure.code);
   return (
     <Alert variant="destructive">
       <CircleAlert />
-      <AlertTitle>{quoi ? `${quoi} : ${titre.toLowerCase()}` : titre}</AlertTitle>
+      <AlertTitle>{subject ? `${subject} : ${title.toLowerCase()}` : title}</AlertTitle>
       <AlertDescription>
-        <p>{suite}</p>
-        <p className="text-xs break-all">Identifiant : {echec.requete}</p>
+        <p>{hint}</p>
+        <p className="text-xs break-all">Identifiant : {failure.requestId}</p>
       </AlertDescription>
     </Alert>
   );
 }
 
-export function SansStartup() {
+export function NoStartup() {
   return (
-    <Vide titre="Aucune startup">
+    <EmptyMessage title="Aucune startup">
       Demandez à être ajouté au groupe GitHub « admin » de votre startup.
-    </Vide>
+    </EmptyMessage>
   );
 }

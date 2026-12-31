@@ -1,60 +1,60 @@
 import type { Metadata } from "next";
-import { Garde } from "@/components/garde";
-import { Echec, Vide } from "@/components/messages";
+import { FilterableTable } from "@/components/filterable-table";
+import { Guard } from "@/components/guard";
+import { EmptyMessage, FailureMessage } from "@/components/messages";
 import { Page } from "@/components/page";
-import { TableFiltrable } from "@/components/table-filtrable";
-import { lireWafs } from "@/lib/api";
-import type { Moi } from "@/lib/api/schemas";
-import { dateEnToutesLettres, etatWaf } from "@/lib/libelles";
+import { getWafs } from "@/lib/api";
+import type { Me } from "@/lib/api/schemas";
+import { formatDate, wafStatus } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "WAF" };
 
-export default function PageWafs() {
-  return <Garde titre="WAF">{(moi) => <Liste moi={moi} />}</Garde>;
+export default function WafsPage() {
+  return <Guard title="WAF">{(me) => <WafList me={me} />}</Guard>;
 }
 
-async function Liste({ moi }: { moi: Moi }) {
-  const wafs = await lireWafs();
+async function WafList({ me }: { me: Me }) {
+  const wafs = await getWafs();
   if (!wafs.ok) {
     return (
-      <Page titre="WAF">
-        <Echec echec={wafs} quoi="Liste des WAF" />
+      <Page title="WAF">
+        <FailureMessage failure={wafs} subject="Liste des WAF" />
       </Page>
     );
   }
   if (wafs.data.items.length === 0) {
     return (
-      <Page titre="WAF">
-        <Vide titre="Aucun WAF">
-          {process.env.DEMANDE_URL ? (
-            <a href={process.env.DEMANDE_URL}>Faites une demande à secops</a>
+      <Page title="WAF">
+        <EmptyMessage title="Aucun WAF">
+          {process.env.DEMANDE_OPS_URL ? (
+            <a href={process.env.DEMANDE_OPS_URL}>Faites une demande à secops</a>
           ) : (
             "Faites une demande à secops"
           )}
           .
-        </Vide>
+        </EmptyMessage>
       </Page>
     );
   }
 
-  const secops = moi.role === "secops";
-  const avecStartup = secops || moi.startups.length > 1;
+  const isSecops = me.role === "secops";
+  const showStartup = isSecops || me.startups.length > 1;
   return (
-    <Page titre="WAF" sousTitre={`Relevé du ${dateEnToutesLettres(wafs.data.checked_at)}`}>
-      <TableFiltrable
-        filtre={secops ? "Filtrer par app, startup ou domaine" : undefined}
-        aucun="Aucun WAF ne correspond à ce filtre"
-        colonnes={["App", ...(avecStartup ? ["Startup"] : []), "État", "Domaines", "Écarts"]}
-        lignes={wafs.data.items.map((waf) => ({
-          cle: `${waf.app}/${waf.stage}`,
-          nom: waf.app,
-          precision: waf.stage,
+    <Page title="WAF" subtitle={`Relevé du ${formatDate(wafs.data.checked_at)}`}>
+      <FilterableTable
+        filterLabel={isSecops ? "Filtrer par app, startup ou domaine" : undefined}
+        noMatch="Aucun WAF ne correspond à ce filtre"
+        columns={["App", ...(showStartup ? ["Startup"] : []), "État", "Domaines", "Écarts"]}
+        rows={wafs.data.items.map((waf) => ({
+          key: `${waf.app}/${waf.stage}`,
+          name: waf.app,
+          detail: waf.stage,
           href: `/waf/${encodeURIComponent(waf.app)}`,
-          cellules: [
-            ...(avecStartup ? [waf.startup ?? "Non attribuée"] : []),
-            etatWaf(waf),
-            waf.hosts.join(", ") || "Aucun",
-            waf.gaps.length === 0 ? "Aucun" : { libelle: String(waf.gaps.length), ton: "attention" },
+          cells: [
+            ...(showStartup ? [waf.startup ?? "Non attribuée"] : []),
+            wafStatus(waf),
+            waf.hosts.length === 0 ? ["Aucun"] : waf.hosts,
+            waf.gaps.length === 0 ? "Aucun" : { label: String(waf.gaps.length), tone: "warning" },
           ],
         }))}
       />

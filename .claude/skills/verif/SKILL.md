@@ -1,4 +1,5 @@
 ---
+
 name: verif
 description: Vérifier un changement de console-ops par le lint, les types, les tests, le build et une relecture des pages à l'écran
 ---
@@ -18,18 +19,18 @@ Corriger la cause d'une erreur, jamais le contrôle.
 
 ## 2. Pages à l'écran
 
-Pour tout changement visible, relire les pages touchées à 1440 et 375 px de large, avec ces deux commandes lancées en parallèle :
+Pour tout changement visible, relire les pages touchées à 1440 et 375 px de large, en thème clair et sombre, avec ces deux commandes lancées en parallèle :
 
 ```bash
-pnpm api:factice
+pnpm mock:api
 ```
 
 ```bash
 OBS_CONSOLE_URL=http://127.0.0.1:4010 WAF_OPS_URL=http://127.0.0.1:4010 pnpm dev
 ```
 
-- Tester chaque rôle avec le cookie `_oauth2_proxy_gh` : `secops`, `team`, `vide`, `member`, `none`.
-- Tester les pannes en relançant l'API factice avec `PANNE=obs`, puis `PANNE=waf`.
+- Tester chaque rôle avec le cookie `_oauth2_proxy_gh` : `secops`, `team`, `empty`, `member`, `none`.
+- Tester les pannes en relançant l'API de test avec `OUTAGE=obs`, puis `OUTAGE=waf`.
 
 ## 3. Relecture
 

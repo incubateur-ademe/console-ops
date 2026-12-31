@@ -1,5 +1,5 @@
-import type { Moi } from "./api/schemas.ts";
+import type { Me } from "./api/schemas.ts";
 
-export function voitDesApps(moi: Moi): boolean {
-  return moi.role === "secops" || (moi.role === "team" && moi.startups.length > 0);
+export function canSeeApps(me: Me): boolean {
+  return me.role === "secops" || (me.role === "team" && me.startups.length > 0);
 }

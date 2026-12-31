@@ -3,6 +3,7 @@
 import { AppWindow, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Sidebar,
   SidebarContent,
@@ -16,16 +17,12 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const ENTREES = [
-  { href: "/apps", libelle: "Apps", Icone: AppWindow },
-  { href: "/waf", libelle: "WAF", Icone: ShieldCheck },
+const ENTRIES = [
+  { href: "/apps", label: "Apps", Icon: AppWindow },
+  { href: "/waf", label: "WAF", Icon: ShieldCheck },
 ];
 
-type Props = { compte: { nom: string; role: string } | null; avecPages: boolean };
-
-export function Navigation({ compte, avecPages }: Props) {
-  const chemin = usePathname();
-  const { setOpenMobile } = useSidebar();
+export function AppSidebar({ children }: { children: React.ReactNode }) {
   return (
     <Sidebar>
       <SidebarHeader>
@@ -33,27 +30,42 @@ export function Navigation({ compte, avecPages }: Props) {
           Console OPS
         </Link>
       </SidebarHeader>
+      {children}
+      <div className="mt-auto p-4 pt-2">
+        <ThemeToggle />
+      </div>
+    </Sidebar>
+  );
+}
+
+type Props = { account: { name: string; role: string } | null; showPages: boolean };
+
+export function AccountMenu({ account, showPages }: Props) {
+  const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+  return (
+    <>
       <SidebarContent>
-        {avecPages && (
+        {showPages && (
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {ENTREES.map(({ href, libelle, Icone }) => {
-                  const actif = chemin === href || chemin.startsWith(`${href}/`);
+                {ENTRIES.map(({ href, label, Icon }) => {
+                  const active = pathname === href || pathname.startsWith(`${href}/`);
                   return (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton
-                        isActive={actif}
+                        isActive={active}
                         render={
                           <Link
                             href={href}
-                            aria-current={actif ? "page" : undefined}
+                            aria-current={active ? "page" : undefined}
                             onClick={() => setOpenMobile(false)}
                           />
                         }
                       >
-                        <Icone />
-                        <span>{libelle}</span>
+                        <Icon />
+                        <span>{label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -63,14 +75,14 @@ export function Navigation({ compte, avecPages }: Props) {
           </SidebarGroup>
         )}
       </SidebarContent>
-      {compte && (
+      {account && (
         <SidebarFooter>
           <div className="px-2 py-1.5 text-sm">
-            <p className="truncate font-medium">{compte.nom}</p>
-            <p className="text-muted-foreground truncate text-xs">{compte.role}</p>
+            <p className="truncate font-medium">{account.name}</p>
+            <p className="text-muted-foreground truncate text-xs">{account.role}</p>
           </div>
         </SidebarFooter>
       )}
-    </Sidebar>
+    </>
   );
 }

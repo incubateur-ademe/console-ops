@@ -1,0 +1,174 @@
+/**
+ * Mock API for local development. Startups and apps are made up.
+ * The session cookie value picks the role: secops, team, empty, member or none.
+ * OUTAGE=obs or OUTAGE=waf cuts the routes of that API.
+ * LATENCY_MS=1500 delays every response by 1.5 seconds.
+ */
+import { createServer } from "node:http";
+
+const PORT = Number(process.env.PORT ?? 4010);
+const OUTAGE = process.env.OUTAGE;
+const LATENCY_MS = Number(process.env.LATENCY_MS ?? 0);
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+const ACCOUNTS: Record<string, { user: string; role: string; startups: string[] }> = {
+  secops: { user: "camille", role: "secops", startups: [] },
+  team: { user: "sacha", role: "team", startups: ["potager"] },
+  empty: { user: "noa", role: "team", startups: ["marelle"] },
+  member: { user: "lou", role: "member", startups: [] },
+  none: { user: "externe", role: "none", startups: [] },
+};
+
+const apps = () => [
+  {
+    name: "potager-api",
+    startup: "potager",
+    platform: "scalingo",
+    environment: "production",
+    source: { status: "connected", last_line_at: minutesAgo(2) },
+    conformity: { status: "conform", problems: [], checked_at: minutesAgo(30) },
+    grafana_url: "https://grafana.example.org/explore",
+  },
+  {
+    name: "potager-site",
+    startup: "potager",
+    platform: "coolify",
+    environment: "préproduction",
+    source: { status: "silent", last_line_at: minutesAgo(3000) },
+    conformity: {
+      status: "not_conform",
+      problems: [
+        { field: "level", message: "Donnez une valeur parmi debug, info, warn et error." },
+        { field: "timestamp", message: "Ajoutez une date au format RFC 3339." },
+      ],
+      checked_at: minutesAgo(30),
+    },
+  },
+  {
+    name: "boussole",
+    startup: "boussole",
+    platform: "scaleway",
+    source: { status: "disconnected", last_line_at: null },
+    conformity: { status: "no_logs", problems: [] },
+  },
+  {
+    name: "essai-sans-equipe",
+    startup: null,
+    platform: "scalingo",
+    source: { status: "connected", last_line_at: minutesAgo(12) },
+    conformity: { status: "no_logs", problems: [] },
+  },
+];
+
+const wafs = () => [
+  {
+    app: "potager-api",
+    startup: "potager",
+    stage: "prod",
+    hosts: ["potager.example.org", "www.potager.example.org"],
+    live: true,
+    mode: "block",
+    paranoia_blocking: 1,
+    paranoia_detection: 2,
+    threshold: 5,
+    exclusions: [
+      { directive: "SecRuleRemoveTargetById 942100 ARGS:description", reason: "Le champ accepte du texte libre." },
+    ],
+    instances: [{ vm: "waf-a", served: "1.4.0" }],
+    gaps: [],
+  },
+  {
+    app: "boussole",
+    startup: "boussole",
+    stage: "preprod",
+    hosts: [],
+    live: false,
+    mode: "",
+    instances: [],
+    gaps: ["Aucune instance ne sert cette app."],
+  },
+  {
+    app: "grande-bibliotheque",
+    startup: "bibliotheque",
+    stage: "prod",
+    hosts: [
+      "bibliotheque.example.org",
+      "www.bibliotheque.example.org",
+      "catalogue.bibliotheque.example.org",
+      "reservations.bibliotheque.example.org",
+      "bibliotheque.example.net",
+      "www.bibliotheque.example.net",
+      "catalogue.bibliotheque.example.net",
+      "bibliotheque.example.com",
+    ],
+    live: true,
+    mode: "block",
+    instances: [{ vm: "waf-a", served: "1.4.0" }],
+    gaps: ["La branche principale n'est pas protégée.", "Le fichier CODEOWNERS contient une erreur."],
+  },
+];
+
+const events = (secops: boolean, page: number) =>
+  Array.from({ length: 4 }, (_, i) => ({
+    timestamp: minutesAgo(page * 60 + i * 11),
+    app: "potager-api",
+    client_ip: `192.0.2.${10 + i}`,
+    method: i % 2 ? "GET" : "POST",
+    path: i % 2 ? "/recherche" : "/api/parcelles/commentaires",
+    status: i === 3 ? 200 : 403,
+    blocked: i !== 3,
+    rules: [
+      {
+        id: "942100",
+        message: "SQL Injection Attack Detected via libinjection",
+        field: i % 2 ? "ARGS:q" : "ARGS:commentaire",
+        excerpt: secops ? "1' OR '1'='1" : null,
+      },
+    ],
+  }));
+
+createServer((req, res) => {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const requestId = String(req.headers["x-request-id"] ?? "");
+  const respond = (status: number, body: unknown) => {
+    setTimeout(() => {
+      res.writeHead(status, { "content-type": status < 400 ? "application/json" : "application/problem+json" });
+      res.end(JSON.stringify(body));
+    }, LATENCY_MS);
+  };
+  const fail = (status: number, code: string) => respond(status, { title: code, status, code, request_id: requestId });
+
+  const isWaf = url.pathname === "/v1/wafs";
+  if ((OUTAGE === "obs" && !isWaf && url.pathname !== "/v1/me") || (OUTAGE === "waf" && isWaf)) {
+    req.socket.destroy();
+    return;
+  }
+
+  const session = /_oauth2_proxy_gh=(\w+)/.exec(req.headers.cookie ?? "")?.[1] ?? "";
+  const me = ACCOUNTS[session];
+  if (!me) return fail(401, "not_connected");
+  if (url.pathname === "/v1/me") return respond(200, me);
+  if (me.role !== "secops" && me.role !== "team") return fail(403, "forbidden");
+
+  const visible = (x: { startup: string | null }) =>
+    me.role === "secops" || (x.startup !== null && me.startups.includes(x.startup));
+
+  switch (url.pathname) {
+    case "/v1/apps":
+      return respond(200, { items: apps().filter(visible) });
+    case "/v1/wafs":
+      return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
+    case "/v1/waf-logs": {
+      const waf = wafs().find((w) => w.app === url.searchParams.get("app"));
+      if (!waf || !visible(waf)) return fail(404, "not_found");
+      if (waf.app !== "potager-api") return respond(200, { items: [], next_cursor: null });
+      const isLastPage = url.searchParams.has("cursor");
+      return respond(200, {
+        items: events(me.role === "secops", isLastPage ? 1 : 0),
+        next_cursor: isLastPage ? null : "next",
+      });
+    }
+    default:
+      return fail(404, "not_found");
+  }
+}).listen(PORT, "127.0.0.1", () => console.log(`Mock API on http://127.0.0.1:${PORT}`));

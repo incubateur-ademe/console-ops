@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const date = z.iso.datetime({ offset: true });
 
-export const Moi = z.object({
+export const Me = z.object({
   user: z.string(),
   role: z.enum(["secops", "team", "member", "none"]),
   startups: z.array(z.string()),
@@ -42,7 +42,7 @@ export const Waf = z.object({
 });
 export const Wafs = z.object({ checked_at: date, items: z.array(Waf) });
 
-export const EvenementWaf = z.object({
+export const WafEvent = z.object({
   timestamp: date,
   app: z.string(),
   client_ip: z.string(),
@@ -59,14 +59,14 @@ export const EvenementWaf = z.object({
     }),
   ),
 });
-export const EvenementsWaf = z.object({
-  items: z.array(EvenementWaf),
+export const WafEvents = z.object({
+  items: z.array(WafEvent),
   next_cursor: z.string().nullable(),
 });
 
-export const Probleme = z.object({ code: z.string(), request_id: z.string().optional() });
+export const Problem = z.object({ code: z.string(), request_id: z.string().optional() });
 
-export type Moi = z.infer<typeof Moi>;
+export type Me = z.infer<typeof Me>;
 export type App = z.infer<typeof App>;
 export type Waf = z.infer<typeof Waf>;
-export type EvenementWaf = z.infer<typeof EvenementWaf>;
+export type WafEvent = z.infer<typeof WafEvent>;

@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { callApi } from "@/lib/api/client";
+import { pickSessionCookie } from "@/lib/api/relay";
+import { Me } from "@/lib/api/schemas";
+import { failureMessage } from "@/lib/labels";
+
+const COOKIE = "_oauth2_proxy_gh";
+const RELAY = { cookie: `${COOKIE}=secret`, requestId: "req-1" };
+const fetchMock = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => fetchMock.mockReset());
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const getMe = (relay: { cookie: string | null; requestId: string } = RELAY) =>
+  callApi("http://api.test", "/v1/me", Me, relay);
+
+test("picks only the session cookie, undecoded, chunks included", () => {
+  expect(pickSessionCookie(`other=1; ${COOKIE}=a%2Bb|c=; _oauth2_proxy=x; ${COOKIE}_csrf=z`, COOKIE)).toBe(
+    `${COOKIE}=a%2Bb|c=`,
+  );
+  expect(pickSessionCookie(`${COOKIE}_0=a; x=1; ${COOKIE}_1=b`, COOKIE)).toBe(`${COOKIE}_0=a; ${COOKIE}_1=b`);
+  expect(pickSessionCookie("other=1", COOKIE)).toBeNull();
+});
+
+test("sends the session cookie and the request id, nothing else", async () => {
+  const me = { user: "a", role: "team", startups: ["s"] };
+  fetchMock.mockResolvedValue(json(200, me));
+  expect(await getMe()).toEqual({ ok: true, data: me });
+  expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
+    accept: "application/json",
+    cookie: RELAY.cookie,
+    "x-request-id": "req-1",
+  });
+});
+
+test("does not call the API without a session", async () => {
+  expect(await getMe({ cookie: null, requestId: "r" })).toMatchObject({ ok: false, code: "not_connected" });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("follows the error code, never the title", async () => {
+  fetchMock.mockResolvedValueOnce(
+    json(403, { title: "not_connected", status: 403, code: "forbidden", request_id: "req-9" }),
+  );
+  expect(await getMe()).toEqual({ ok: false, code: "forbidden", requestId: "req-9" });
+  fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+  expect(await getMe()).toMatchObject({ ok: false, code: "unreachable" });
+
+  expect(failureMessage("forbidden").title).toBe("Accès refusé");
+  expect(failureMessage("unreachable").title).toBe("Service indisponible");
+  expect(failureMessage("something_new").title).toBe("Erreur inattendue");
+});

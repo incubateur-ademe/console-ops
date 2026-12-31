@@ -1,55 +1,54 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Etat } from "@/components/etat";
-import { Garde } from "@/components/garde";
-import { Echec, Vide } from "@/components/messages";
-import { Champ, Champs, Page } from "@/components/page";
-import { buttonVariants } from "@/components/ui/button";
+import { ButtonLink } from "@/components/button-link";
+import { Guard } from "@/components/guard";
+import { Loading } from "@/components/loading";
+import { EmptyMessage, FailureMessage } from "@/components/messages";
+import { Field, Fields, Page } from "@/components/page";
+import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
+import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { lireLogsWaf, lireWafs } from "@/lib/api";
+import { getLastDayWafLogs, getWafs } from "@/lib/api";
 import type { Waf } from "@/lib/api/schemas";
-import { dateEnToutesLettres, etatWaf } from "@/lib/libelles";
-import { segment } from "@/lib/segment";
+import { formatDate, wafStatus } from "@/lib/labels";
+import { decodeSegment } from "@/lib/segment";
 
-const PARENT = { libelle: "WAF", href: "/waf" };
+const PARENT = { label: "WAF", href: "/waf" };
 
 export async function generateMetadata({ params }: PageProps<"/waf/[app]">): Promise<Metadata> {
-  return { title: `WAF ${segment((await params).app)}` };
+  return { title: `WAF ${decodeSegment((await params).app)}` };
 }
 
-export default async function PageWaf({ params, searchParams }: PageProps<"/waf/[app]">) {
-  const nom = segment((await params).app);
-  const { suite } = await searchParams;
+export default async function WafPage({ params, searchParams }: PageProps<"/waf/[app]">) {
+  const name = decodeSegment((await params).app);
+  const { cursor } = await searchParams;
   return (
-    <Garde titre={nom}>
+    <Guard title={name}>
       {() => (
-        <Page titre={nom} parent={PARENT}>
-          <Configuration nom={nom} />
+        <Page title={name} parent={PARENT}>
+          <Configuration name={name} />
           <section className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold">Requêtes des dernières 24 heures</h2>
-            <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-              <Requetes nom={nom} suite={typeof suite === "string" ? suite : undefined} />
+            <Suspense key={String(cursor)} fallback={<Loading />}>
+              <Requests name={name} cursor={typeof cursor === "string" ? cursor : undefined} />
             </Suspense>
           </section>
         </Page>
       )}
-    </Garde>
+    </Guard>
   );
 }
 
-async function Configuration({ nom }: { nom: string }) {
-  const wafs = await lireWafs();
-  if (!wafs.ok) return <Echec echec={wafs} quoi="Configuration du WAF" />;
-  const siens = wafs.data.items.filter((w) => w.app === nom);
-  if (siens.length === 0) notFound();
-  return siens.map((waf) => <Carte key={waf.stage} waf={waf} />);
+async function Configuration({ name }: { name: string }) {
+  const wafs = await getWafs();
+  if (!wafs.ok) return <FailureMessage failure={wafs} subject="Configuration du WAF" />;
+  const matches = wafs.data.items.filter((w) => w.app === name);
+  if (matches.length === 0) notFound();
+  return matches.map((waf) => <WafCard key={waf.stage} waf={waf} />);
 }
 
-function Carte({ waf }: { waf: Waf }) {
+function WafCard({ waf }: { waf: Waf }) {
   const paranoia = [
     waf.paranoia_blocking !== undefined && `blocage au niveau ${waf.paranoia_blocking}`,
     waf.paranoia_detection !== undefined && `détection au niveau ${waf.paranoia_detection}`,
@@ -62,14 +61,14 @@ function Carte({ waf }: { waf: Waf }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <Champs>
-          <Champ nom="État">
-            <Etat {...etatWaf(waf)} />
-          </Champ>
-          <Champ nom="Domaines">{waf.hosts.join(", ") || "Aucun"}</Champ>
-          {paranoia.length > 0 && <Champ nom="Règles">OWASP CRS, {paranoia.join(", ")}</Champ>}
-          {waf.threshold !== undefined && <Champ nom="Seuil de blocage">{waf.threshold}</Champ>}
-          <Champ nom="Exclusions">
+        <Fields>
+          <Field name="État">
+            <StatusBadge {...wafStatus(waf)} />
+          </Field>
+          <Field name="Domaines">{waf.hosts.join(", ") || "Aucun"}</Field>
+          {paranoia.length > 0 && <Field name="Règles">OWASP CRS, {paranoia.join(", ")}</Field>}
+          {waf.threshold !== undefined && <Field name="Seuil de blocage">{waf.threshold}</Field>}
+          <Field name="Exclusions">
             {waf.exclusions.length === 0 ? (
               "Aucune"
             ) : (
@@ -82,11 +81,11 @@ function Carte({ waf }: { waf: Waf }) {
                 ))}
               </ul>
             )}
-          </Champ>
-          <Champ nom="Version servie">
+          </Field>
+          <Field name="Version servie">
             {waf.instances.length === 0 ? "Aucune" : waf.instances.map((i) => `${i.served} sur ${i.vm}`).join(", ")}
-          </Champ>
-          <Champ nom="Écarts">
+          </Field>
+          <Field name="Écarts">
             {waf.gaps.length === 0 ? (
               "Aucun"
             ) : (
@@ -96,81 +95,67 @@ function Carte({ waf }: { waf: Waf }) {
                 ))}
               </ul>
             )}
-          </Champ>
-        </Champs>
+          </Field>
+        </Fields>
       </CardContent>
     </Card>
   );
 }
 
-async function Requetes({ nom, suite }: { nom: string; suite?: string }) {
-  const logs = await lireLogsWaf(nom, suite);
-  if (!logs.ok) return <Echec echec={logs} quoi="Requêtes" />;
+const COLUMNS = ["Date", "IP", "Requête", "Règles", "Décision"];
+
+async function Requests({ name, cursor }: { name: string; cursor?: string }) {
+  const logs = await getLastDayWafLogs(name, cursor);
+  if (!logs.ok) return <FailureMessage failure={logs} subject="Requêtes" />;
   const { items, next_cursor } = logs.data;
-  const adresse = `/waf/${encodeURIComponent(nom)}`;
+  const href = `/waf/${encodeURIComponent(name)}`;
 
   return (
     <>
       {items.length === 0 ? (
-        <Vide titre="Aucune requête relevée" />
+        <EmptyMessage title="Aucune requête relevée" />
       ) : (
-        <div className="overflow-hidden rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {["Date", "IP", "Requête", "Règles", "Décision"].map((c) => (
-                  <TableHead key={c}>{c}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((e, i) => (
-                <TableRow key={i} className="align-top">
-                  <TableCell>{dateEnToutesLettres(e.timestamp)}</TableCell>
-                  <TableCell>{e.client_ip}</TableCell>
-                  <TableCell className="max-w-72 min-w-48 break-all whitespace-normal">
-                    {e.method} {e.path}
-                  </TableCell>
-                  <TableCell className="min-w-64 whitespace-normal">
-                    <ul className="flex flex-col gap-2">
-                      {e.rules.map((r, j) => (
-                        <li key={j}>
-                          {r.id}, {r.message}
-                          {r.field && (
-                            <p className="text-muted-foreground text-xs break-all">
-                              Champ {r.field}, {r.excerpt === null ? "valeur masquée" : `valeur ${r.excerpt}`}
-                            </p>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </TableCell>
-                  <TableCell>
-                    <Etat
-                      {...(e.blocked
-                        ? { libelle: `Bloquée, ${e.status}`, ton: "erreur" }
-                        : { libelle: `Laissée passer, ${e.status}`, ton: "neutre" })}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <ResponsiveTable columns={COLUMNS}>
+          {items.map((event, i) => (
+            <ResponsiveRow key={i} className="align-top">
+              <ResponsiveCell label="Date" className="min-w-32 whitespace-normal">
+                {formatDate(event.timestamp)}
+              </ResponsiveCell>
+              <ResponsiveCell label="IP">{event.client_ip}</ResponsiveCell>
+              <ResponsiveCell label="Requête" className="min-w-36 break-all whitespace-normal md:max-w-72">
+                {event.method} {event.path}
+              </ResponsiveCell>
+              <ResponsiveCell label="Règles" className="min-w-48 whitespace-normal">
+                <ul className="flex flex-col gap-2">
+                  {event.rules.map((rule, j) => (
+                    <li key={j}>
+                      {rule.id}, {rule.message}
+                      {rule.field && (
+                        <p className="text-muted-foreground text-xs break-all">
+                          Champ {rule.field}, {rule.excerpt === null ? "valeur masquée" : `valeur ${rule.excerpt}`}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </ResponsiveCell>
+              <ResponsiveCell label="Décision">
+                <StatusBadge
+                  {...(event.blocked
+                    ? { label: `Bloquée, ${event.status}`, tone: "error" }
+                    : { label: `Laissée passer, ${event.status}`, tone: "neutral" })}
+                />
+              </ResponsiveCell>
+            </ResponsiveRow>
+          ))}
+        </ResponsiveTable>
       )}
-      <nav aria-label="Pages de requêtes" className="flex gap-2">
-        {suite && (
-          <Link href={adresse} className={buttonVariants({ variant: "outline" })}>
-            Revenir aux plus récentes
-          </Link>
-        )}
+      <nav aria-label="Pages de requêtes" className="flex flex-wrap gap-2">
+        {cursor && <ButtonLink href={href}>Revenir aux plus récentes</ButtonLink>}
         {next_cursor && (
-          <Link
-            href={`${adresse}?suite=${encodeURIComponent(next_cursor)}`}
-            className={buttonVariants({ variant: "outline" })}
-          >
+          <ButtonLink href={`${href}?cursor=${encodeURIComponent(next_cursor)}`}>
             Afficher les plus anciennes
-          </Link>
+          </ButtonLink>
         )}
       </nav>
     </>

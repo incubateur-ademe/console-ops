@@ -1,8 +1,8 @@
-/** Un segment mal encodé reste tel quel : la page affiche alors « introuvable ». */
-export function segment(brut: string): string {
+/** A malformed segment is kept as is, so the page answers "not found" instead of crashing. */
+export function decodeSegment(raw: string): string {
   try {
-    return decodeURIComponent(brut);
+    return decodeURIComponent(raw);
   } catch {
-    return brut;
+    return raw;
   }
 }

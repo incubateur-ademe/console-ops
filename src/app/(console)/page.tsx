@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { Garde } from "@/components/garde";
+import { Guard } from "@/components/guard";
 
-export default function Accueil() {
-  return <Garde titre="Accueil">{() => redirect("/apps")}</Garde>;
+export default function HomePage() {
+  return <Guard title="Accueil">{() => redirect("/apps")}</Guard>;
 }

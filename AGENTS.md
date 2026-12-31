@@ -8,6 +8,7 @@ Présentation, lancement et variables : [README.md](README.md).
 - Les API s'appellent côté serveur, par `src/lib/api`. Seuls le cookie de session et `X-Request-ID` leur sont transmis.
 - Le comportement dépend du `code` d'une erreur, jamais de son `title`.
 - Une valeur inconnue rendue par une API s'affiche comme inconnue, jamais comme un état sain.
+- Le code s'écrit en anglais : fichiers, identifiants, scripts, variables d'environnement, routes techniques, tests et commentaires. Seul un objet métier sans équivalent anglais garde son nom français. Les textes affichés et la documentation restent en français.
 - Pas de commentaire, sauf quand la raison du code n'est pas évidente.
 
 ## Textes affichés
