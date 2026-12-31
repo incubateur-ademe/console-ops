@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Guard } from "@/components/guard";
 import { FailureMessage } from "@/components/messages";
+import { SourceButton } from "@/components/operations/source-buttons";
 import { Field, Fields, Page } from "@/components/page";
 import { StatusBadge } from "@/components/status-badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApps } from "@/lib/api";
 import { CONFORMITY, formatDate, PLATFORM, SOURCE } from "@/lib/labels";
 import { decodeSegment } from "@/lib/segment";
@@ -49,6 +50,11 @@ async function AppDetails({ name }: { name: string }) {
           <CardTitle>
             <h2>Source de logs</h2>
           </CardTitle>
+          {app.platform === "scalingo" && app.startup && (
+            <CardAction>
+              <SourceButton name={app.name} startup={app.startup} status={app.source.status} />
+            </CardAction>
+          )}
         </CardHeader>
         <CardContent>
           <Fields>

@@ -1,0 +1,202 @@
+import { randomUUID } from "node:crypto";
+
+type Json = Record<string, unknown>;
+export type Reply = { status: number; body: unknown };
+type Account = { user: string; role: string; startups: string[] };
+type MockApp = { name: string; startup: string | null; platform: string; source: Json };
+type MockName = { name: string; sources: string[]; startups: string[]; match: string };
+type State = { apps: MockApp[]; names: MockName[] };
+
+type Change = { label: string; before: string | null; after: string | null };
+type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
+type Request = { action: string; startup: string | null; target: string; params?: { startups: string[] } };
+type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
+type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean };
+
+const STEP_MS = 1_200;
+const STARTUPS = ["bibliotheque", "boussole", "marelle", "potager"];
+const VALID_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+const plans = new Map<string, StoredPlan>();
+const operations = new Map<string, StoredOperation>();
+
+export const problem = (status: number, code: string, extra: Json = {}): Reply => ({
+  status,
+  body: { title: code, status, code, ...extra },
+});
+const invalid = (name: string, message: string) => problem(422, "invalid_params", { fields: [{ name, message }] });
+const added = (label: string, after: string): Change => ({ label, before: null, after });
+const removed = (label: string, before: string): Change => ({ label, before, after: null });
+
+function draft(request: Request, me: Account, state: State): Draft | Reply {
+  const { action, startup, target } = request;
+  const app = state.apps.find((a) => a.name === target);
+  const name = state.names.find((n) => n.name === target);
+
+  if (action === "source.connect" || action === "source.disconnect") {
+    if (!startup) return invalid("startup", "La startup est obligatoire.");
+    if (!STARTUPS.includes(startup)) return invalid("startup", "Cette startup n'existe pas.");
+    if (me.role !== "secops" && !me.startups.includes(startup)) return problem(403, "forbidden");
+    if (!VALID_NAME.test(target)) {
+      return invalid("target", "Nom invalide : minuscules, chiffres et tirets seulement.");
+    }
+  } else if (action === "alias.set" || action === "alias.delete") {
+    if (me.role !== "secops") return problem(403, "forbidden");
+  }
+
+  switch (action) {
+    case "source.connect": {
+      if (target.startsWith("unknown")) {
+        return invalid("target", "Aucune app Scalingo accessible ne porte ce nom.");
+      }
+      if (app && app.source.status !== "disconnected") {
+        return problem(409, "no_change", { detail: "Cette app est déjà branchée." });
+      }
+      const owner = app ? app.startup : STARTUPS.find((s) => target === s || target.startsWith(`${s}-`));
+      if (owner !== startup && me.role !== "secops") {
+        return problem(404, "not_found", {
+          detail: "Cette app n'est pas rattachée à la startup. Demandez à secops de la rattacher.",
+        });
+      }
+      return {
+        changes: [
+          ...(app ? [] : [added("App suivie", target), added("Rattachement", String(startup))]),
+          added("Compte de dépôt des logs", target),
+          added("Drain Scalingo", "logs.example.org"),
+        ],
+        notes: owner ? [] : [`Le nom de l'app ne correspond à aucune startup. Elle sera rattachée à ${startup}.`],
+        confirmation: null,
+        steps: [
+          "Contrôle des valeurs",
+          "Lecture des drains",
+          "Fichiers de la stack",
+          "Drain Scalingo",
+          "Première requête",
+        ],
+        apply: () => {
+          const source = { status: "connected", last_line_at: new Date().toISOString() };
+          if (app) app.source = source;
+          else {
+            const conformity = { status: "no_logs", problems: [] };
+            state.apps.push({ name: target, startup, platform: "scalingo", source, conformity } as MockApp);
+          }
+        },
+      };
+    }
+    case "source.disconnect":
+      if (!app || app.startup !== startup) return problem(404, "not_found");
+      return {
+        changes: [
+          removed("Drain Scalingo", "logs.example.org"),
+          removed("Compte de dépôt des logs", target),
+          removed("App suivie", target),
+        ],
+        notes: ["Les logs de cette app n'arriveront plus dans la stack.", "secops reçoit un message dans Teams."],
+        confirmation: target,
+        steps: ["Contrôle des valeurs", "Drain Scalingo", "Fichiers de la stack", "Message à secops"],
+        apply: () => {
+          state.apps.splice(state.apps.indexOf(app), 1);
+        },
+      };
+    case "alias.set": {
+      const startups = request.params?.startups ?? [];
+      if (startups.length === 0) return invalid("params.startups", "Au moins une startup est obligatoire.");
+      const unknown = startups.find((s) => !STARTUPS.includes(s));
+      if (unknown) return invalid("params.startups", `"${unknown}" n'a pas d'équipe -admin sur GitHub.`);
+      if (!name) return problem(404, "not_found");
+      const before = name.startups.join(", ");
+      const after = startups.join(", ");
+      if (before === after) return problem(409, "no_change", { detail: "Cet alias a déjà ces startups." });
+      return {
+        changes: [{ label: "Startups rattachées", before: before || null, after }],
+        notes: [],
+        confirmation: target,
+        steps: ["Contrôle de la table", "Commit"],
+        apply: () => Object.assign(name, { startups, match: "alias" }),
+      };
+    }
+    case "alias.delete":
+      if (name?.match !== "alias") return problem(404, "not_found", { detail: "Cet alias n'existe pas." });
+      return {
+        changes: [removed("Startups rattachées", name.startups.join(", "))],
+        notes: [],
+        confirmation: target,
+        steps: ["Contrôle de la table", "Commit"],
+        apply: () => Object.assign(name, { startups: [], match: "new" }),
+      };
+    default:
+      return problem(422, "invalid_params");
+  }
+}
+
+export function createPlan(request: Request, me: Account, state: State): Reply {
+  const result = draft(request, me, state);
+  if ("status" in result) return result;
+  const id = randomUUID();
+  plans.set(id, { ...request, ...result, id, owner: me.user });
+  const { action, startup, target } = request;
+  const { changes, notes, confirmation } = result;
+  const expires_at = new Date(Date.now() + 15 * 60_000).toISOString();
+  return { status: 200, body: { id, action, startup, target, changes, notes, confirmation, expires_at } };
+}
+
+export function startOperation(request: { plan_id: string; confirmation: string | null }, me: Account): Reply {
+  const plan = plans.get(request.plan_id);
+  if (plan?.owner !== me.user) return problem(404, "not_found");
+  if (plan.operationId) return problem(409, "plan_used", { operation_id: plan.operationId });
+  if (request.confirmation !== plan.confirmation) return problem(422, "confirmation_mismatch");
+  if ([...operations.values()].some((operation) => view(operation).status === "running")) {
+    return problem(409, "operation_in_progress");
+  }
+  const operation = { plan, id: randomUUID(), startedAt: Date.now(), applied: false };
+  plan.operationId = operation.id;
+  operations.set(operation.id, operation);
+  return { status: 202, body: view(operation) };
+}
+
+export function getOperation(id: string, me: Account): Reply {
+  const operation = operations.get(id);
+  const startup = operation?.plan.startup;
+  const canRead = me.role === "secops" || (startup && me.startups.includes(startup));
+  return operation && canRead ? { status: 200, body: view(operation) } : problem(404, "not_found");
+}
+
+function view(operation: StoredOperation) {
+  const { plan, id, startedAt } = operation;
+  const last = plan.steps.length - 1;
+  const done = Math.floor((Date.now() - startedAt) / STEP_MS);
+  const failsAt = plan.target.includes("fail") ? 2 : Number.POSITIVE_INFINITY;
+  const failed = done > failsAt;
+  const status = failed ? "failed" : done > last ? "succeeded" : "running";
+  if (status === "succeeded" && !operation.applied) {
+    operation.applied = true;
+    plan.apply();
+  }
+  const steps = plan.steps.map((name, i) => {
+    if (failed && i === failsAt) return { name, result: "failed", detail: "Le serveur ne répond pas." };
+    if (failed && i > failsAt) return { name, result: "skipped", detail: "non exécutée" };
+    if (i > done) return { name, result: "pending" };
+    if (i === done) return { name, result: "running" };
+    return name === "Message à secops"
+      ? { name, result: "no_response", detail: "Le message n'est pas parti. Prévenez secops." }
+      : { name, result: "ok" };
+  });
+  return {
+    id,
+    action: plan.action,
+    startup: plan.startup,
+    target: plan.target,
+    actor: plan.owner,
+    status,
+    steps,
+    started_at: new Date(startedAt).toISOString(),
+    ...(failed && {
+      error: {
+        title: "Opération arrêtée",
+        status: 502,
+        code: "upstream_unavailable",
+        detail: "Le serveur ne répond pas.",
+      },
+    }),
+  };
+}

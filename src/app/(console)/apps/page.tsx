@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FilterableTable } from "@/components/filterable-table";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
+import { ConnectAppButton } from "@/components/operations/source-buttons";
 import { Page } from "@/components/page";
 import { getApps } from "@/lib/api";
 import type { Me } from "@/lib/api/schemas";
@@ -13,7 +14,7 @@ export default function AppsPage() {
   return (
     <Guard title="Apps">
       {(me) => (
-        <Page title="Apps">
+        <Page title="Apps" actions={<ConnectAppButton ownStartups={me.role === "secops" ? null : me.startups} />}>
           <AppList me={me} />
         </Page>
       )}
@@ -25,7 +26,11 @@ async function AppList({ me }: { me: Me }) {
   const apps = await getApps();
   if (!apps.ok) return <FailureMessage failure={apps} subject="Liste des apps" />;
   if (apps.data.items.length === 0) {
-    return <EmptyMessage title="Aucune app">Demandez à secops d&apos;ajouter votre projet.</EmptyMessage>;
+    return (
+      <EmptyMessage title="Aucune app">
+        Branchez une app Scalingo. Pour une autre plateforme, contactez secops.
+      </EmptyMessage>
+    );
   }
 
   const isSecops = me.role === "secops";

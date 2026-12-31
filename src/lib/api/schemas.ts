@@ -74,7 +74,16 @@ export const Names = z.object({ items: z.array(Name) });
 
 export type Name = z.infer<typeof Name>;
 
-export const Problem = z.object({ code: z.string(), request_id: z.string().optional() });
+export const FieldError = z.object({ name: z.string(), message: z.string() });
+export type FieldError = z.infer<typeof FieldError>;
+
+export const Problem = z.object({
+  code: z.string(),
+  request_id: z.string().optional(),
+  detail: z.string().optional().catch(undefined),
+  operation_id: z.uuid().optional().catch(undefined),
+  fields: z.array(FieldError).optional().catch(undefined),
+});
 
 export type Me = z.infer<typeof Me>;
 export type App = z.infer<typeof App>;
@@ -95,3 +104,45 @@ export const History = z.object({
   items: z.array(HistoryEntry),
   next_cursor: z.string().nullable(),
 });
+
+const target = z.string().max(128);
+
+export const PlanRequest = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.enum(["source.connect", "source.disconnect"]),
+    startup: z.string(),
+    target,
+  }),
+  z.strictObject({
+    action: z.literal("alias.set"),
+    startup: z.null(),
+    target,
+    params: z.strictObject({ startups: z.array(z.string()) }),
+  }),
+  z.strictObject({ action: z.literal("alias.delete"), startup: z.null(), target }),
+]);
+export type PlanRequest = z.infer<typeof PlanRequest>;
+
+export const Plan = z.object({
+  id: z.uuid(),
+  action: z.string(),
+  target: z.string(),
+  changes: z.array(z.object({ label: z.string(), before: z.string().nullable(), after: z.string().nullable() })),
+  notes: z.array(z.string()),
+  confirmation: z.string().nullable(),
+  expires_at: date,
+});
+export type Plan = z.infer<typeof Plan>;
+
+export const OperationRequest = z.strictObject({ plan_id: z.uuid(), confirmation: z.string().max(256).nullable() });
+export type OperationRequest = z.infer<typeof OperationRequest>;
+
+export const Operation = z.object({
+  id: z.uuid(),
+  action: z.string(),
+  target: z.string(),
+  status: z.string(),
+  steps: z.array(z.object({ name: z.string(), result: z.string(), detail: z.string().optional() })),
+  error: Problem.optional(),
+});
+export type Operation = z.infer<typeof Operation>;

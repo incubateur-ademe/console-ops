@@ -2,9 +2,21 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { cache } from "react";
+import type { z } from "zod";
 import { type ApiResult, callApi, type Relay } from "./client.ts";
-import { pickSessionCookie, resolveRequestId } from "./relay.ts";
-import { Apps, History, Me, Names, WafEvents, Wafs } from "./schemas.ts";
+import { isSameOrigin, pickSessionCookie, resolveRequestId } from "./relay.ts";
+import {
+  Apps,
+  History,
+  Me,
+  Names,
+  Operation,
+  type OperationRequest,
+  Plan,
+  type PlanRequest,
+  WafEvents,
+  Wafs,
+} from "./schemas.ts";
 
 const getRelay = cache(async (): Promise<Relay> => {
   const received = await headers();
@@ -41,4 +53,17 @@ export async function getLastDayWafLogs(app: string, cursor?: string) {
 export async function getHistory(cursor?: string) {
   const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
   return callApi(obsUrl(), `/v1/history${query}`, History, await getRelay());
+}
+
+export const getOperation = async (id: string) =>
+  callApi(obsUrl(), `/v1/operations/${encodeURIComponent(id)}`, Operation, await getRelay());
+
+export const createPlan = (request: PlanRequest) => write("/v1/plans", Plan, request);
+
+export const startOperation = (request: OperationRequest) => write("/v1/operations", Operation, request);
+
+async function write<S extends z.ZodType>(path: string, schema: S, payload: unknown): Promise<ApiResult<z.output<S>>> {
+  const relay = await getRelay();
+  if (!isSameOrigin(await headers())) return { ok: false, code: "forbidden", requestId: relay.requestId };
+  return callApi(obsUrl(), path, schema, relay, payload);
 }

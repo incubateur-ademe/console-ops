@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callApi } from "@/lib/api/client";
-import { pickSessionCookie } from "@/lib/api/relay";
-import { Me } from "@/lib/api/schemas";
+import { isSameOrigin, pickSessionCookie } from "@/lib/api/relay";
+import { Me, Operation } from "@/lib/api/schemas";
 import { failureMessage } from "@/lib/labels";
 
 const COOKIE = "_oauth2_proxy_gh";
@@ -53,4 +53,30 @@ test("follows the error code, never the title", async () => {
   expect(failureMessage("forbidden").title).toBe("Accès refusé");
   expect(failureMessage("unreachable").title).toBe("Service indisponible");
   expect(failureMessage("something_new").title).toBe("Erreur inattendue");
+});
+
+test("posts a write and keeps what the API says about a refusal", async () => {
+  const operation_id = "5f0c7a52-3c1c-4d0f-9f5e-0a4f5d6c7b8a";
+  fetchMock.mockResolvedValue(json(409, { code: "plan_used", request_id: "req-9", operation_id }));
+  const payload = { plan_id: "p", confirmation: null };
+  expect(await callApi("http://api.test", "/v1/operations", Operation, RELAY, payload)).toEqual({
+    ok: false,
+    code: "plan_used",
+    requestId: "req-9",
+    operationId: operation_id,
+  });
+  expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+    method: "POST",
+    body: JSON.stringify(payload),
+    headers: { "content-type": "application/json", cookie: RELAY.cookie },
+  });
+});
+
+test("accepts a write only from the console itself", () => {
+  const check = (origin?: string) =>
+    isSameOrigin(new Headers({ host: "internal:3000", "x-forwarded-host": "console.test", ...(origin && { origin }) }));
+  expect(check("https://console.test")).toBe(true);
+  expect(check("https://other.test")).toBe(false);
+  expect(check("null")).toBe(false);
+  expect(check()).toBe(false);
 });

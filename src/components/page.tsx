@@ -12,10 +12,11 @@ type Props = {
   title: string;
   subtitle?: string;
   parent?: { label: string; href: string };
+  actions?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function Page({ title, subtitle, parent, children }: Props) {
+export function Page({ title, subtitle, parent, actions, children }: Props) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-8">
       <header className="flex flex-col gap-1">
@@ -32,7 +33,10 @@ export function Page({ title, subtitle, parent, children }: Props) {
             </BreadcrumbList>
           </Breadcrumb>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">{title}</h1>
+          {actions}
+        </div>
         {subtitle && <p className="text-muted-foreground text-sm">{subtitle}</p>}
       </header>
       {children}

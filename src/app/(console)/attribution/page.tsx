@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
+import { DeleteAliasButton, SetAliasButton } from "@/components/operations/alias-buttons";
 import { Page } from "@/components/page";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
@@ -53,7 +54,9 @@ function Section({ title, empty, names, showStartups = false }: SectionProps) {
       {names.length === 0 ? (
         <EmptyMessage title={empty} />
       ) : (
-        <ResponsiveTable columns={["Projet", ...(showStartups ? ["Startup"] : []), "Correspondance", "Sources"]}>
+        <ResponsiveTable
+          columns={["Projet", ...(showStartups ? ["Startup"] : []), "Correspondance", "Sources", "Actions"]}
+        >
           {names.map((name) => (
             <ResponsiveRow key={name.name}>
               <ResponsiveCell className="font-medium wrap-anywhere">{name.name}</ResponsiveCell>
@@ -68,10 +71,24 @@ function Section({ title, empty, names, showStartups = false }: SectionProps) {
               <ResponsiveCell label="Sources">
                 {name.sources.map(nameSourceLabel).join(", ") || "Aucune"}
               </ResponsiveCell>
+              <ResponsiveCell label="Actions">
+                <NameActions name={name} />
+              </ResponsiveCell>
             </ResponsiveRow>
           ))}
         </ResponsiveTable>
       )}
     </section>
+  );
+}
+
+function NameActions({ name: { name, startups, match } }: { name: Name }) {
+  const isAlias = match === "alias";
+  if (startups.length > 0 && !isAlias) return "Aucune";
+  return (
+    <div className="flex flex-wrap gap-2">
+      <SetAliasButton name={name} startups={startups} />
+      {isAlias && <DeleteAliasButton name={name} />}
+    </div>
   );
 }

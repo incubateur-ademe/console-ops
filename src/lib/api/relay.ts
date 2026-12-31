@@ -20,3 +20,10 @@ export function pickSessionCookie(header: string | null, name: string): string |
 export function resolveRequestId(received: string | null): string {
   return received && REQUEST_ID_FORMAT.test(received) ? received : randomUUID();
 }
+
+/** Next.js accepts a Server Action without an `Origin` header. Writes require one. */
+export function isSameOrigin(received: Pick<Headers, "get">): boolean {
+  const origin = received.get("origin") ?? "";
+  const host = received.get("x-forwarded-host") ?? received.get("host");
+  return URL.canParse(origin) && new URL(origin).host === host;
+}

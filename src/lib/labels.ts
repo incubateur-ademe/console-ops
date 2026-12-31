@@ -122,6 +122,50 @@ export function failureMessage(code: string): { title: string; hint: string } {
   }
 }
 
+export function writeFailureMessage(code: string): { title: string; hint: string } {
+  switch (code) {
+    case "invalid_params":
+      return { title: "Valeurs refusées", hint: "Corrigez les champs, puis recommencez." };
+    case "not_found":
+      return { title: "Élément introuvable", hint: "Vérifiez le nom." };
+    case "no_change":
+      return { title: "Aucun changement à faire", hint: "Fermez cette fenêtre." };
+    case "plan_changed":
+      return { title: "Situation modifiée depuis la vérification", hint: "Relancez la vérification." };
+    case "plan_expired":
+      return { title: "Vérification expirée", hint: "Relancez la vérification." };
+    case "plan_used":
+      return { title: "Opération déjà lancée", hint: "Consultez l'historique." };
+    case "operation_in_progress":
+      return { title: "Autre opération en cours", hint: "Réessayez dans quelques minutes." };
+    case "confirmation_mismatch":
+      return { title: "Confirmation incorrecte", hint: "Recopiez exactement le nom demandé." };
+    default:
+      return failureMessage(code);
+  }
+}
+
+const OPERATION = new Map<string, Status>([
+  ["running", { label: "En cours", tone: "neutral" }],
+  ["succeeded", { label: "Réussie", tone: "ok" }],
+  ["failed", { label: "Échouée", tone: "error" }],
+  ["interrupted", { label: "Interrompue", tone: "warning" }],
+]);
+
+export const operationStatus = (status: string): Status =>
+  OPERATION.get(status) ?? { label: "État inconnu", tone: "error" };
+
+const STEP = new Map<string, Status>([
+  ["pending", { label: "En attente", tone: "neutral" }],
+  ["running", { label: "En cours", tone: "neutral" }],
+  ["ok", { label: "Terminée", tone: "ok" }],
+  ["skipped", { label: "Non exécutée", tone: "neutral" }],
+  ["failed", { label: "Échouée", tone: "error" }],
+  ["no_response", { label: "Sans réponse", tone: "warning" }],
+]);
+
+export const stepStatus = (result: string): Status => STEP.get(result) ?? { label: "État inconnu", tone: "error" };
+
 const day = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
 const time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 

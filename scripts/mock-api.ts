@@ -3,8 +3,11 @@
  * The session cookie value picks the role: secops, team, empty, member or none.
  * OUTAGE=obs or OUTAGE=waf cuts the routes of that API.
  * LATENCY_MS=1500 delays every response by 1.5 seconds.
+ * Connecting an app named "unknown…" is refused, and an app name containing "fail" stops the operation.
  */
 import { createServer } from "node:http";
+import { json } from "node:stream/consumers";
+import { createPlan, getOperation, type Reply, startOperation } from "./mock-writes.ts";
 
 const PORT = Number(process.env.PORT ?? 4010);
 const OUTAGE = process.env.OUTAGE;
@@ -43,6 +46,14 @@ const apps = () => [
       ],
       checked_at: minutesAgo(30),
     },
+  },
+  {
+    name: "potager-worker",
+    startup: "potager",
+    platform: "scalingo",
+    environment: "production",
+    source: { status: "disconnected", last_line_at: null },
+    conformity: { status: "no_logs", problems: [] },
   },
   {
     name: "boussole",
@@ -187,7 +198,9 @@ const names = () => [
   { name: "potager", sources: ["logs", "autre"], startups: ["potager"], match: "autre" },
 ];
 
-createServer((req, res) => {
+const state = { apps: apps(), names: names() };
+
+createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const requestId = String(req.headers["x-request-id"] ?? "");
   const respond = (status: number, body: unknown) => {
@@ -196,6 +209,8 @@ createServer((req, res) => {
       res.end(JSON.stringify(body));
     }, LATENCY_MS);
   };
+  const reply = ({ status, body }: Reply) =>
+    respond(status, status < 400 ? body : { ...(body as object), request_id: requestId });
   const fail = (status: number, code: string) => respond(status, { title: code, status, code, request_id: requestId });
 
   const isWaf = url.pathname === "/v1/wafs";
@@ -213,13 +228,22 @@ createServer((req, res) => {
   const visible = (x: { startup: string | null }) =>
     me.role === "secops" || (x.startup !== null && me.startups.includes(x.startup));
 
+  if (req.method === "POST") {
+    const body = (await json(req)) as never;
+    if (url.pathname === "/v1/plans") return reply(createPlan(body, me, state));
+    if (url.pathname === "/v1/operations") return reply(startOperation(body, me));
+    return fail(404, "not_found");
+  }
+  const operationId = /^\/v1\/operations\/([^/]+)$/.exec(url.pathname)?.[1];
+  if (operationId) return reply(getOperation(operationId, me));
+
   switch (url.pathname) {
     case "/v1/apps":
-      return respond(200, { items: apps().filter(visible) });
+      return respond(200, { items: state.apps.filter(visible) });
     case "/v1/wafs":
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
     case "/v1/names":
-      return me.role === "secops" ? respond(200, { items: names() }) : fail(403, "forbidden");
+      return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
     case "/v1/history": {
       const isLastPage = url.searchParams.has("cursor");
       return respond(200, {
