@@ -12,8 +12,10 @@ import {
   createPlan,
   getOperation,
   invalid,
+  type MockPlatform,
   ownersOf,
   type Reply,
+  revealCredential,
   SCALINGO_APPS,
   startOperation,
 } from "./mock-writes.ts";
@@ -210,7 +212,36 @@ const names = () => [
   { name: "potager", sources: ["logs", "autre"], startups: ["potager"], match: "autre" },
 ];
 
-const state = { apps: apps(), names: names() };
+const platforms = (): MockPlatform[] => [
+  {
+    platform: "coolify",
+    target: "hote-marelle",
+    startup: "marelle",
+    status: "connected",
+    connected_at: minutesAgo(9_000),
+    last_line_at: minutesAgo(1),
+  },
+  {
+    platform: "scaleway",
+    target: "Potager Serverless",
+    region: "fr-par",
+    startup: "potager",
+    status: "silent",
+    connected_at: minutesAgo(20_000),
+    last_line_at: minutesAgo(3_000),
+  },
+  {
+    platform: "scaleway",
+    target: "Potager Serverless",
+    region: "nl-ams",
+    startup: "potager",
+    status: "waiting",
+    connected_at: minutesAgo(30),
+    last_line_at: null,
+  },
+];
+
+const state = { apps: apps(), names: names(), platforms: platforms() };
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -245,6 +276,8 @@ createServer(async (req, res) => {
     if (url.pathname === "/v1/plans") return reply(createPlan(body, me, state));
     if (url.pathname === "/v1/operations") return reply(startOperation(body, me));
     if (url.pathname === "/v1/checks/log-line") return reply(checkLogLine(body));
+    const revealedId = /^\/v1\/operations\/([^/]+)\/credential$/.exec(url.pathname)?.[1];
+    if (revealedId) return reply(revealCredential(revealedId, me));
     return fail(404, "not_found");
   }
   const operationId = /^\/v1\/operations\/([^/]+)$/.exec(url.pathname)?.[1];
@@ -269,6 +302,11 @@ createServer(async (req, res) => {
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
     case "/v1/names":
       return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
+    case "/v1/platforms": {
+      if (me.role !== "secops") return fail(403, "forbidden");
+      const key = (p: MockPlatform) => `${p.platform}/${p.target}`;
+      return respond(200, { items: state.platforms.toSorted((a, b) => key(a).localeCompare(key(b))) });
+    }
     case "/v1/history": {
       const isLastPage = url.searchParams.has("cursor");
       return respond(200, {

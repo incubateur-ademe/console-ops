@@ -1,4 +1,4 @@
-import type { App, LogLineCheck, Me } from "./api/schemas.ts";
+import type { App, LogLineCheck, Me, Platform } from "./api/schemas.ts";
 
 export type Tone = "ok" | "warning" | "error" | "neutral";
 export type Status = { label: string; tone: Tone };
@@ -12,6 +12,10 @@ export const PLATFORM: Record<App["platform"], string> = {
 const REGION = new Map([
   ["osc-fr1", "France (osc-fr1)"],
   ["osc-secnum-fr1", "France SecNumCloud (osc-secnum-fr1)"],
+  ["fr-par", "Paris (fr-par)"],
+  ["nl-ams", "Amsterdam (nl-ams)"],
+  ["pl-waw", "Varsovie (pl-waw)"],
+  ["it-mil", "Milan (it-mil)"],
 ]);
 
 export const regionLabel = (region: string): string => REGION.get(region) ?? region;
@@ -20,6 +24,12 @@ export const SOURCE: Record<App["source"]["status"], Status> = {
   connected: { label: "Branchée", tone: "ok" },
   silent: { label: "En attente", tone: "warning" },
   disconnected: { label: "Non branchée", tone: "neutral" },
+};
+
+export const PLATFORM_STATUS: Record<Platform["status"], Status> = {
+  waiting: { label: "Aucun log reçu", tone: "neutral" },
+  connected: { label: "Logs reçus", tone: "ok" },
+  silent: { label: "Logs interrompus", tone: "warning" },
 };
 
 export const CONFORMITY: Record<App["conformity"]["status"], Status> = {
@@ -55,6 +65,7 @@ const ACTION = new Map([
   ["source.connect", "Branchement des logs"],
   ["source.disconnect", "Débranchement des logs"],
   ["platform.connect", "Branchement d'une plateforme"],
+  ["platform.disconnect", "Débranchement d'une plateforme"],
   ["alert.create", "Création d'une alerte"],
   ["alert.update", "Modification d'une alerte"],
   ["alert.enable", "Activation d'une alerte"],
