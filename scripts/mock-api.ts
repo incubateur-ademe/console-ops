@@ -8,6 +8,7 @@
 import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
 import {
+  checkLogLine,
   createPlan,
   getOperation,
   invalid,
@@ -243,6 +244,7 @@ createServer(async (req, res) => {
     const body = (await json(req)) as never;
     if (url.pathname === "/v1/plans") return reply(createPlan(body, me, state));
     if (url.pathname === "/v1/operations") return reply(startOperation(body, me));
+    if (url.pathname === "/v1/checks/log-line") return reply(checkLogLine(body));
     return fail(404, "not_found");
   }
   const operationId = /^\/v1\/operations\/([^/]+)$/.exec(url.pathname)?.[1];

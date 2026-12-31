@@ -285,7 +285,7 @@ function Review(props: ReviewProps) {
   );
 }
 
-function WriteFailure({ failure, hint }: { failure: ApiFailure; hint?: string }) {
+export function WriteFailure({ failure, hint }: { failure: ApiFailure; hint?: string }) {
   const message = writeFailureMessage(failure.code);
   return (
     <Alert variant="destructive">
@@ -307,4 +307,4 @@ const Footer = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-wrap justify-end gap-2">{children}</div>
 );
 
-const Spinner = () => <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />;
+export const Spinner = () => <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />;

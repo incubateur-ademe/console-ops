@@ -49,6 +49,28 @@ export const problem = (status: number, code: string, extra: Json = {}): Reply =
 });
 export const invalid = (name: string, message: string) =>
   problem(422, "invalid_params", { fields: [{ name, message }] });
+
+const REQUIRED_LOG_FIELDS = ["timestamp", "level", "message", "logger"];
+
+export function checkLogLine({ line }: { line: string }): Reply {
+  if (!line) return invalid("line", "La ligne est vide.");
+  if (line.includes("\n")) return invalid("line", "Collez une seule ligne.");
+  const problems: { field: string | null; message: string }[] = [];
+  try {
+    const log = JSON.parse(line) as Json;
+    for (const field of REQUIRED_LOG_FIELDS) {
+      if (!log[field]) problems.push({ field, message: "Champ obligatoire absent." });
+    }
+    if (String(log.message).includes("@")) {
+      problems.push({ field: "message", message: "Adresse mail interdite." });
+      problems.push({ field: "message", message: "Jeton interdit." });
+    }
+  } catch {
+    problems.push({ field: null, message: "La ligne n'est pas un objet JSON." });
+  }
+  return { status: 200, body: { status: problems.length ? "not_conform" : "conform", problems } };
+}
+
 const added = (label: string, after: string): Change => ({ label, before: null, after });
 const removed = (label: string, before: string): Change => ({ label, before, after: null });
 

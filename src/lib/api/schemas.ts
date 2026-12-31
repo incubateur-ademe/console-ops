@@ -8,6 +8,8 @@ export const Me = z.object({
   startups: z.array(z.string()),
 });
 
+const ConformityProblem = z.object({ field: z.string().nullable(), message: z.string() });
+
 export const App = z.object({
   name: z.string(),
   startup: z.string().nullable(),
@@ -20,12 +22,19 @@ export const App = z.object({
   }),
   conformity: z.object({
     status: z.enum(["conform", "not_conform", "no_logs"]),
-    problems: z.array(z.object({ field: z.string().nullable(), message: z.string() })),
+    problems: z.array(ConformityProblem),
     checked_at: date.optional(),
   }),
   grafana_url: z.url({ protocol: /^https$/ }).optional(),
 });
 export const Apps = z.object({ items: z.array(App) });
+
+export const LOG_LINE_MAX_LENGTH = 65_536;
+export const LogLine = z.string().trim().max(LOG_LINE_MAX_LENGTH);
+export const LogLineCheck = z.object({
+  status: z.enum(["conform", "not_conform"]),
+  problems: z.array(ConformityProblem),
+});
 
 export const SCALINGO_REGIONS = ["osc-fr1", "osc-secnum-fr1"] as const;
 export const ScalingoRegion = z.enum(SCALINGO_REGIONS);
@@ -94,6 +103,8 @@ export const Problem = z.object({
   fields: z.array(FieldError).optional().catch(undefined),
 });
 
+export type ConformityProblem = z.infer<typeof ConformityProblem>;
+export type LogLineCheck = z.infer<typeof LogLineCheck>;
 export type Me = z.infer<typeof Me>;
 export type App = z.infer<typeof App>;
 export type Waf = z.infer<typeof Waf>;

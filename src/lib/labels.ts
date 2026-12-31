@@ -1,4 +1,4 @@
-import type { App, Me } from "./api/schemas.ts";
+import type { App, LogLineCheck, Me } from "./api/schemas.ts";
 
 export type Tone = "ok" | "warning" | "error" | "neutral";
 export type Status = { label: string; tone: Tone };
@@ -26,6 +26,11 @@ export const CONFORMITY: Record<App["conformity"]["status"], Status> = {
   conform: { label: "Conformes", tone: "ok" },
   not_conform: { label: "À corriger", tone: "warning" },
   no_logs: { label: "Non configurés", tone: "neutral" },
+};
+
+export const LOG_LINE: Record<LogLineCheck["status"], Status> = {
+  conform: { label: "Conforme", tone: "ok" },
+  not_conform: { label: "À corriger", tone: "warning" },
 };
 
 export const ROLE: Record<Me["role"], string> = {

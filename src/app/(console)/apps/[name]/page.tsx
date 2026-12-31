@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConformityProblems } from "@/components/conformity-problems";
 import { Guard } from "@/components/guard";
 import { FailureMessage } from "@/components/messages";
 import { SourceButton } from "@/components/operations/source-buttons";
 import { Field, Fields, Page } from "@/components/page";
 import { StatusBadge } from "@/components/status-badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApps } from "@/lib/api";
 import { CONFORMITY, formatDate, PLATFORM, regionLabel, SOURCE } from "@/lib/labels";
 import { decodeSegment } from "@/lib/segment";
+import { cn } from "@/lib/utils";
 
 const PARENT = { label: "Apps", href: "/apps" };
 
@@ -80,6 +84,11 @@ async function AppDetails({ name }: { name: string }) {
           <CardTitle>
             <h2>Logs applicatifs</h2>
           </CardTitle>
+          <CardAction>
+            <Link href="/log-check" className={cn(buttonVariants({ variant: "outline" }))}>
+              Contrôler une ligne
+            </Link>
+          </CardAction>
         </CardHeader>
         <CardContent>
           <Fields>
@@ -91,14 +100,7 @@ async function AppDetails({ name }: { name: string }) {
             )}
             {app.conformity.problems.length > 0 && (
               <Field name="À corriger">
-                <ul className="flex flex-col gap-1">
-                  {app.conformity.problems.map((p) => (
-                    <li key={`${p.field}/${p.message}`}>
-                      {p.field && <code className="bg-muted mr-2 rounded px-1 py-0.5">{p.field}</code>}
-                      {p.message}
-                    </li>
-                  ))}
-                </ul>
+                <ConformityProblems problems={app.conformity.problems} />
               </Field>
             )}
           </Fields>

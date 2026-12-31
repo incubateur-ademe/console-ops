@@ -8,6 +8,7 @@ import { isSameOrigin, pickSessionCookie, resolveRequestId } from "./relay.ts";
 import {
   Apps,
   History,
+  LogLineCheck,
   Me,
   Names,
   Operation,
@@ -66,6 +67,8 @@ export const getOperation = async (id: string) =>
 export const createPlan = (request: PlanRequest) => write("/v1/plans", Plan, request);
 
 export const startOperation = (request: OperationRequest) => write("/v1/operations", Operation, request);
+
+export const checkLogLine = (line: string) => write("/v1/checks/log-line", LogLineCheck, { line });
 
 async function write<S extends z.ZodType>(path: string, schema: S, payload: unknown): Promise<ApiResult<z.output<S>>> {
   const relay = await getRelay();

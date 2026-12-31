@@ -1,6 +1,6 @@
 # Console OPS
 
-Console des équipes de l'incubateur ADEME. Chaque équipe y voit ses apps, l'état de leurs logs et la configuration de leurs WAF. La console est en lecture seule.
+Console des équipes de l'incubateur ADEME. Chaque équipe y voit ses apps, l'état de leurs logs et la configuration de leurs WAF. Les responsables y branchent leurs apps à la collecte de logs.
 
 ## Fonctionnement
 
