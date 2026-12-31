@@ -33,7 +33,11 @@ export const SCALINGO_APPS: Record<string, string[]> = {
   ],
   "osc-secnum-fr1": ["bibliotheque-api", "boussole-secnum"],
 };
-export const ownerOf = (name: string) => STARTUPS.find((s) => name === s || name.startsWith(`${s}-`)) ?? null;
+const SHARED_ALIASES: Record<string, string[]> = { atelier: ["boussole", "potager"] };
+export const ownersOf = (name: string) => {
+  const alias = name.replace(/-.*/, "");
+  return SHARED_ALIASES[alias] ?? STARTUPS.filter((s) => s === alias);
+};
 const VALID_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const plans = new Map<string, StoredPlan>();
@@ -43,7 +47,8 @@ export const problem = (status: number, code: string, extra: Json = {}): Reply =
   status,
   body: { title: code, status, code, ...extra },
 });
-const invalid = (name: string, message: string) => problem(422, "invalid_params", { fields: [{ name, message }] });
+export const invalid = (name: string, message: string) =>
+  problem(422, "invalid_params", { fields: [{ name, message }] });
 const added = (label: string, after: string): Change => ({ label, before: null, after });
 const removed = (label: string, before: string): Change => ({ label, before, after: null });
 
@@ -72,13 +77,13 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
         return problem(409, "no_change", { detail: "Cette app est déjà branchée." });
       }
       const region = request.params?.region;
-      if (!app && !region) return invalid("params.region", "La région est obligatoire.");
-      if (region && !SCALINGO_APPS[region]) return invalid("params.region", "Cette région n'existe pas.");
+      if (!app && !region) return invalid("region", "La région est obligatoire.");
+      if (region && !SCALINGO_APPS[region]) return invalid("region", "Cette région n'existe pas.");
       if (app?.region && region && app.region !== region) {
-        return invalid("params.region", "Cette app est suivie dans une autre région.");
+        return invalid("region", "Cette app est suivie dans une autre région.");
       }
-      const owner = app ? app.startup : ownerOf(target);
-      if (owner !== startup && me.role !== "secops") {
+      const owners = app ? [app.startup] : ownersOf(target);
+      if (!owners.includes(startup as string) && me.role !== "secops") {
         return problem(404, "not_found", {
           detail: "Cette app n'est pas rattachée à la startup. Demandez à secops de la rattacher.",
         });
@@ -95,7 +100,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
           added("Compte de dépôt des logs", target),
           added("Drain Scalingo", "logs.example.org"),
         ],
-        notes: owner ? [] : [`Le nom de l'app ne correspond à aucune startup. Elle sera rattachée à ${startup}.`],
+        notes: owners.length
+          ? []
+          : [`Le nom de l'app ne correspond à aucune startup. Elle sera rattachée à ${startup}.`],
         confirmation: null,
         steps: [
           "Contrôle des valeurs",

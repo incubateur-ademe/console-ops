@@ -39,13 +39,16 @@ export function ScalingoAppFields({ invalid, ownStartups }: Props) {
     if (latestRegion.current === next) setApps(result);
   };
 
+  const appStartups = app?.startups ?? [];
+  const startupOptions = appStartups.length > 1 ? appStartups : (ownStartups ?? undefined);
+
   return (
     <>
       <FormField
         name="region"
         label="Région Scalingo"
         placeholder="Choisir une région"
-        invalid={invalid.has("params.region")}
+        invalid={invalid.has("region")}
         options={REGION_OPTIONS}
         onValueChange={(value) => chooseRegion(value as ScalingoRegion)}
       />
@@ -72,9 +75,10 @@ export function ScalingoAppFields({ invalid, ownStartups }: Props) {
           key={app?.name}
           name="startup"
           label="Startup"
-          defaultValue={app?.startup ?? undefined}
+          defaultValue={appStartups.length === 1 ? appStartups[0] : undefined}
+          placeholder={startupOptions && "Choisir une startup"}
           invalid={invalid.has("startup")}
-          options={ownStartups ?? undefined}
+          options={startupOptions}
         />
       )}
     </>

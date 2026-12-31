@@ -7,7 +7,15 @@
  */
 import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
-import { createPlan, getOperation, ownerOf, type Reply, SCALINGO_APPS, startOperation } from "./mock-writes.ts";
+import {
+  createPlan,
+  getOperation,
+  invalid,
+  ownersOf,
+  type Reply,
+  SCALINGO_APPS,
+  startOperation,
+} from "./mock-writes.ts";
 
 const PORT = Number(process.env.PORT ?? 4010);
 const OUTAGE = process.env.OUTAGE;
@@ -245,13 +253,15 @@ createServer(async (req, res) => {
       return respond(200, { items: state.apps.filter(visible) });
     case "/v1/scalingo/apps": {
       const names = SCALINGO_APPS[url.searchParams.get("region") ?? ""];
-      if (!names) return fail(422, "invalid_params");
+      if (!names) return reply(invalid("region", "Cette région n'existe pas."));
       const items = names.map((name) => {
-        const tracked = state.apps.find((app) => app.name === name);
+        const tracked = state.apps.find((app) => app.name === name && app.region === url.searchParams.get("region"));
         const connected = tracked !== undefined && tracked.source.status !== "disconnected";
-        return { name, startup: tracked ? tracked.startup : ownerOf(name), connected };
+        const owners = tracked?.startup ? [tracked.startup] : ownersOf(name);
+        const startups = me.role === "secops" ? owners : owners.filter((startup) => me.startups.includes(startup));
+        return { name, startups, connected };
       });
-      return respond(200, { items: items.filter(visible) });
+      return respond(200, { items: items.filter((item) => me.role === "secops" || item.startups.length > 0) });
     }
     case "/v1/wafs":
       return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });

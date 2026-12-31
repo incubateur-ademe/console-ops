@@ -31,7 +31,7 @@ export const SCALINGO_REGIONS = ["osc-fr1", "osc-secnum-fr1"] as const;
 export const ScalingoRegion = z.enum(SCALINGO_REGIONS);
 export type ScalingoRegion = z.infer<typeof ScalingoRegion>;
 
-export const ScalingoApp = z.object({ name: z.string(), startup: z.string().nullable(), connected: z.boolean() });
+export const ScalingoApp = z.object({ name: z.string(), startups: z.array(z.string()), connected: z.boolean() });
 export type ScalingoApp = z.infer<typeof ScalingoApp>;
 export const ScalingoApps = z.object({ items: z.array(ScalingoApp) });
 
