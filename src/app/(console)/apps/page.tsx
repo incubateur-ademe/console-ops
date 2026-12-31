@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FilterableTable } from "@/components/filterable-table";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
@@ -28,7 +29,17 @@ async function AppList({ me }: { me: Me }) {
   if (apps.data.items.length === 0) {
     return (
       <EmptyMessage title="Aucune app">
-        Branchez une app Scalingo. Pour une autre plateforme, contactez secops.
+        {me.role === "secops" ? (
+          <>
+            Branchez une app Scalingo ou{" "}
+            <Link href="/platforms" className="underline underline-offset-4">
+              une plateforme
+            </Link>
+            .
+          </>
+        ) : (
+          "Branchez une app Scalingo. Pour une autre plateforme, contactez secops."
+        )}
       </EmptyMessage>
     );
   }

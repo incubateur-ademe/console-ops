@@ -7,6 +7,7 @@ import { type ApiResult, callApi, type Relay } from "./client.ts";
 import { isSameOrigin, pickSessionCookie, resolveRequestId } from "./relay.ts";
 import {
   Apps,
+  Credential,
   History,
   Me,
   Names,
@@ -14,6 +15,7 @@ import {
   type OperationRequest,
   Plan,
   type PlanRequest,
+  Platforms,
   ScalingoApps,
   type ScalingoRegion,
   WafEvents,
@@ -45,6 +47,8 @@ export const getScalingoApps = async (region: ScalingoRegion) =>
 
 export const getNames = cache(async () => callApi(obsUrl(), "/v1/names", Names, await getRelay()));
 
+export const getPlatforms = cache(async () => callApi(obsUrl(), "/v1/platforms", Platforms, await getRelay()));
+
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,6 +70,9 @@ export const getOperation = async (id: string) =>
 export const createPlan = (request: PlanRequest) => write("/v1/plans", Plan, request);
 
 export const startOperation = (request: OperationRequest) => write("/v1/operations", Operation, request);
+
+export const revealCredential = (operationId: string) =>
+  write(`/v1/operations/${encodeURIComponent(operationId)}/credential`, Credential, {});
 
 async function write<S extends z.ZodType>(path: string, schema: S, payload: unknown): Promise<ApiResult<z.output<S>>> {
   const relay = await getRelay();

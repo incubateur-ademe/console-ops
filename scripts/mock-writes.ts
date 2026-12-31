@@ -5,7 +5,16 @@ export type Reply = { status: number; body: unknown };
 type Account = { user: string; role: string; startups: string[] };
 type MockApp = { name: string; startup: string | null; platform: string; region?: string; source: Json };
 type MockName = { name: string; sources: string[]; startups: string[]; match: string };
-type State = { apps: MockApp[]; names: MockName[] };
+export type MockPlatform = {
+  platform: string;
+  target: string;
+  region?: string;
+  startup: string;
+  status: string;
+  connected_at: string;
+  last_line_at: string | null;
+};
+type State = { apps: MockApp[]; names: MockName[]; platforms: MockPlatform[] };
 
 type Change = { label: string; before: string | null; after: string | null };
 type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
@@ -13,12 +22,14 @@ type Request = {
   action: string;
   startup: string | null;
   target: string;
-  params?: { startups?: string[]; region?: string };
+  params?: { startups?: string[]; region?: string; platform?: string };
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
-type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean };
+type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
 
 const STEP_MS = 1_200;
+const CREDENTIAL_MS = 15 * 60_000;
+const SCALEWAY_REGIONS = ["fr-par", "nl-ams", "pl-waw", "it-mil"];
 const STARTUPS = ["bibliotheque", "boussole", "marelle", "potager"];
 export const SCALINGO_APPS: Record<string, string[]> = {
   "osc-fr1": [
@@ -64,6 +75,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
     if (!VALID_NAME.test(target)) {
       return invalid("target", "Nom invalide : minuscules, chiffres et tirets seulement.");
     }
+  } else if (action === "platform.connect" || action === "platform.disconnect") {
+    if (me.role !== "secops") return problem(403, "forbidden");
+    return draftPlatform(request, state);
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }
@@ -167,6 +181,50 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   }
 }
 
+function draftPlatform({ action, startup, target, params }: Request, state: State): Draft | Reply {
+  const { platform = "", region } = params ?? {};
+  if (!startup || !STARTUPS.includes(startup)) return invalid("startup", "Cette startup n'existe pas.");
+  if (!target || target.length > 128) return invalid("target", "Le nom est obligatoire.");
+  if (platform !== "coolify" && platform !== "scaleway") return invalid("platform", "Plateforme inconnue.");
+  if (platform === "coolify" ? region !== undefined : !SCALEWAY_REGIONS.includes(region ?? "")) {
+    return invalid("region", "Région incorrecte.");
+  }
+  const existing = state.platforms.find((p) => p.platform === platform && p.target === target && p.region === region);
+  const removal = platform === "coolify" ? "Retirez l'agent de l'hôte." : "Supprimez l'export Cockpit du projet.";
+
+  if (action === "platform.disconnect") {
+    if (existing?.startup !== startup) return problem(404, "not_found");
+    return {
+      changes: [removed("Identifiant d'envoi", target)],
+      notes: ["Les logs déjà reçus restent.", removal],
+      confirmation: target,
+      steps: ["Contrôle des valeurs", "Identifiant d'envoi"],
+      apply: () => {
+        state.platforms.splice(state.platforms.indexOf(existing), 1);
+      },
+    };
+  }
+  if (existing) return problem(409, "no_change", { detail: "Cette plateforme est déjà branchée." });
+  const owners = ownersOf(target);
+  return {
+    changes: [
+      added("Plateforme", region ? `${platform}/${region}` : platform),
+      added("Rattachement", startup),
+      added("Identifiant d'envoi", target),
+    ],
+    notes:
+      owners.length && !owners.includes(startup)
+        ? [`Ce nom correspond à une autre startup : ${owners.join(", ")}.`]
+        : [],
+    confirmation: null,
+    steps: ["Contrôle des valeurs", "Identifiant d'envoi", "Fichiers de la stack"],
+    apply: () => {
+      const connected_at = new Date().toISOString();
+      state.platforms.push({ platform, target, region, startup, status: "waiting", connected_at, last_line_at: null });
+    },
+  };
+}
+
 export function createPlan(request: Request, me: Account, state: State): Reply {
   const result = draft(request, me, state);
   if ("status" in result) return result;
@@ -186,7 +244,7 @@ export function startOperation(request: { plan_id: string; confirmation: string 
   if ([...operations.values()].some((operation) => view(operation).status === "running")) {
     return problem(409, "operation_in_progress");
   }
-  const operation = { plan, id: randomUUID(), startedAt: Date.now(), applied: false };
+  const operation = { plan, id: randomUUID(), startedAt: Date.now(), applied: false, revealed: false };
   plan.operationId = operation.id;
   operations.set(operation.id, operation);
   return { status: 202, body: view(operation) };
@@ -197,6 +255,26 @@ export function getOperation(id: string, me: Account): Reply {
   const startup = operation?.plan.startup;
   const canRead = me.role === "secops" || (startup && me.startups.includes(startup));
   return operation && canRead ? { status: 200, body: view(operation) } : problem(404, "not_found");
+}
+
+export function revealCredential(id: string, me: Account): Reply {
+  const operation = operations.get(id);
+  if (
+    operation?.plan.owner !== me.user ||
+    operation.plan.action !== "platform.connect" ||
+    operation.revealed ||
+    view(operation).status !== "succeeded" ||
+    Date.now() - operation.startedAt > CREDENTIAL_MS
+  ) {
+    return problem(404, "not_found");
+  }
+  operation.revealed = true;
+  const fields = [
+    { name: "LOGS_URL", value: "https://logs.example.org/push", secret: false },
+    { name: "LOGS_USER", value: operation.plan.target, secret: false },
+    { name: "LOGS_PASSWORD", value: `mock-${randomUUID()}`, secret: true },
+  ];
+  return { status: 200, body: { fields } };
 }
 
 function view(operation: StoredOperation) {

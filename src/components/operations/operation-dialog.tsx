@@ -27,6 +27,8 @@ type Props = {
   size?: "default" | "sm";
   /** Where closing leads once launched, when the current page may no longer exist. */
   closeHref?: string;
+  /** Shown once the operation has succeeded. Escape and outside clicks then no longer close the dialog. */
+  outcome?: (operationId: string) => React.ReactNode;
   request: PlanRequest | OperationForm;
 };
 
@@ -39,7 +41,12 @@ export function OperationDialog({ trigger, variant = "default", size = "default"
 
   return (
     <Dialog
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
+        const isAccidental = details.reason === "escape-key" || details.reason === "outside-press";
+        if (!open && launched.current && flow.outcome && isAccidental) {
+          details.cancel();
+          return;
+        }
         // Refreshing earlier could remove the button, and this dialog with it, before the result is read.
         if (!open && launched.current) {
           launched.current = false;
@@ -63,12 +70,12 @@ type State =
 
 const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "not_found"]);
 
-type FlowProps = Pick<Props, "title" | "submit" | "request"> & {
+type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome"> & {
   destructive: boolean;
   onLaunch: (isLaunched: boolean) => void;
 };
 
-function OperationFlow({ title, submit, request, destructive, onLaunch }: FlowProps) {
+function OperationFlow({ title, submit, request, outcome, destructive, onLaunch }: FlowProps) {
   const form = "build" in request ? request : null;
   const [initialRequest] = useState(form ? null : (request as PlanRequest));
   const [state, setState] = useState<State>({ step: "prepare", pending: !form });
@@ -169,7 +176,7 @@ function OperationFlow({ title, submit, request, destructive, onLaunch }: FlowPr
             onLaunch={(confirmation) => launch(state.plan, confirmation)}
           />
         )}
-        {state.step === "follow" && <OperationProgress id={state.operationId} />}
+        {state.step === "follow" && <OperationProgress id={state.operationId} outcome={outcome} />}
       </div>
     </>
   );

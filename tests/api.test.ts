@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callApi } from "@/lib/api/client";
 import { isSameOrigin, pickSessionCookie } from "@/lib/api/relay";
-import { Me, Operation } from "@/lib/api/schemas";
+import { Me, Operation, PlanRequest } from "@/lib/api/schemas";
 import { failureMessage } from "@/lib/labels";
 
 const COOKIE = "_oauth2_proxy_gh";
@@ -79,4 +79,13 @@ test("accepts a write only from the console itself", () => {
   expect(check("https://other.test")).toBe(false);
   expect(check("null")).toBe(false);
   expect(check()).toBe(false);
+});
+
+test("requires a region for Scaleway and refuses it for Coolify", () => {
+  const accepts = (params: object) =>
+    PlanRequest.safeParse({ action: "platform.connect", startup: "potager", target: "Projet", params }).success;
+  expect(accepts({ platform: "scaleway", region: "fr-par" })).toBe(true);
+  expect(accepts({ platform: "scaleway" })).toBe(false);
+  expect(accepts({ platform: "coolify" })).toBe(true);
+  expect(accepts({ platform: "coolify", region: "fr-par" })).toBe(false);
 });

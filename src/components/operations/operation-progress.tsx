@@ -14,7 +14,9 @@ import { operationStatus, stepStatus } from "@/lib/labels";
 const POLL_MS = 1_500;
 const MAX_FAILURES = 3;
 
-export function OperationProgress({ id }: { id: string }) {
+type Props = { id: string; outcome?: (operationId: string) => React.ReactNode };
+
+export function OperationProgress({ id, outcome }: Props) {
   const [operation, setOperation] = useState<Operation | null>(null);
   const [lost, setLost] = useState<"unavailable" | "unknown" | null>(null);
 
@@ -96,13 +98,21 @@ export function OperationProgress({ id }: { id: string }) {
       )}
 
       {isRunning && !lost && (
-        <p className="text-muted-foreground">Vous pouvez fermer cette fenêtre. L&apos;opération continue.</p>
+        <p className="text-muted-foreground">
+          {outcome
+            ? "Gardez cette fenêtre ouverte jusqu'à la fin de l'opération."
+            : "Vous pouvez fermer cette fenêtre. L'opération continue."}
+        </p>
       )}
 
+      {operation?.status === "succeeded" && outcome?.(operation.id)}
+
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Link href="/history" className="mr-auto underline underline-offset-4">
-          Voir l&apos;historique
-        </Link>
+        {(!outcome || lost || operation?.error) && (
+          <Link href="/history" className="mr-auto underline underline-offset-4">
+            Voir l&apos;historique
+          </Link>
+        )}
         {lost === "unavailable" && <Button onClick={() => setLost(null)}>Reprendre le suivi</Button>}
         <DialogClose render={<Button variant="outline" />}>Fermer</DialogClose>
       </div>

@@ -35,6 +35,29 @@ export const ScalingoApp = z.object({ name: z.string(), startups: z.array(z.stri
 export type ScalingoApp = z.infer<typeof ScalingoApp>;
 export const ScalingoApps = z.object({ items: z.array(ScalingoApp) });
 
+export const SCALEWAY_REGIONS = ["fr-par", "nl-ams", "pl-waw", "it-mil"] as const;
+export const ScalewayRegion = z.enum(SCALEWAY_REGIONS);
+export type ScalewayRegion = z.infer<typeof ScalewayRegion>;
+
+const platform = {
+  target: z.string(),
+  startup: z.string(),
+  status: z.enum(["waiting", "connected", "silent"]),
+  connected_at: date,
+  last_line_at: date.nullable(),
+};
+export const Platform = z.discriminatedUnion("platform", [
+  z.object({ platform: z.literal("coolify"), ...platform }),
+  z.object({ platform: z.literal("scaleway"), region: ScalewayRegion, ...platform }),
+]);
+export type Platform = z.infer<typeof Platform>;
+export const Platforms = z.object({ items: z.array(Platform) });
+
+export const Credential = z.object({
+  fields: z.array(z.object({ name: z.string(), value: z.string(), secret: z.boolean() })).min(1),
+});
+export type Credential = z.infer<typeof Credential>;
+
 export const Waf = z.object({
   app: z.string(),
   startup: z.string().nullable(),
@@ -116,6 +139,13 @@ export const History = z.object({
 
 const target = z.string().max(128);
 
+const PlatformParams = z.discriminatedUnion("platform", [
+  z.strictObject({ platform: z.literal("coolify") }),
+  z.strictObject({ platform: z.literal("scaleway"), region: ScalewayRegion }),
+]);
+export type PlatformParams = z.infer<typeof PlatformParams>;
+const platformRequest = { startup: z.string(), target: target.min(1), params: PlatformParams };
+
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("source.connect"),
@@ -131,6 +161,8 @@ export const PlanRequest = z.discriminatedUnion("action", [
     params: z.strictObject({ startups: z.array(z.string()) }),
   }),
   z.strictObject({ action: z.literal("alias.delete"), startup: z.null(), target }),
+  z.strictObject({ action: z.literal("platform.connect"), ...platformRequest }),
+  z.strictObject({ action: z.literal("platform.disconnect"), ...platformRequest }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

@@ -1,6 +1,7 @@
 "use server";
 
-import { createPlan, getScalingoApps, startOperation } from "@/lib/api";
+import { z } from "zod";
+import { createPlan, getScalingoApps, revealCredential, startOperation } from "@/lib/api";
 import { OperationRequest, PlanRequest, ScalingoRegion } from "@/lib/api/schemas";
 
 export async function listScalingoApps(region: ScalingoRegion) {
@@ -14,4 +15,8 @@ export async function preparePlan(request: PlanRequest) {
 
 export async function runPlan(request: OperationRequest) {
   return startOperation(OperationRequest.parse(request));
+}
+
+export async function readCredential(operationId: string) {
+  return revealCredential(z.uuid().parse(operationId));
 }

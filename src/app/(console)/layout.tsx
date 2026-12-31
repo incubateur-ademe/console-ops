@@ -4,7 +4,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { getMe } from "@/lib/api";
 import { getDocsGroups } from "@/lib/docs";
 import { ROLE } from "@/lib/labels";
-import { canSeeApps, canSeeAttribution } from "@/lib/roles";
+import { canSeeApps, isSecops } from "@/lib/roles";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -31,7 +31,7 @@ async function CurrentAccountMenu() {
     <AccountMenu
       account={me.ok ? { name: me.data.user, role: ROLE[me.data.role] } : null}
       showPages={me.ok && canSeeApps(me.data)}
-      showAttribution={me.ok && canSeeAttribution(me.data)}
+      showSecopsPages={me.ok && isSecops(me.data)}
       docs={getDocsGroups()}
     />
   );
