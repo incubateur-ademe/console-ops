@@ -55,7 +55,7 @@ type Request = {
     force?: boolean;
     hours?: number;
     tier?: number;
-  };
+  } & Partial<InfraAlertSettings>;
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
@@ -119,17 +119,47 @@ const added = (label: string, after: string): Change => ({ label, before: null, 
 const removed = (label: string, before: string): Change => ({ label, before, after: null });
 
 const HOUR_MS = 60 * 60 * 1000;
+const SETTING_LABELS: Record<keyof InfraAlertSettings, string> = {
+  threshold: "Seuil",
+  for: "Durée",
+  severity: "Gravité",
+  message: "Message",
+  runbook: "Marche à suivre",
+  query: "Requête",
+};
 
 function draftInfraAlert({ action, target, params = {} }: Request, state: State): Draft | Reply {
   const alert = state.infraAlerts.find((a) => a.name === target);
   if (!alert) return problem(404, "not_found", { detail: "Aucune alerte ne porte ce nom." });
   if (!alert.editable) return invalid("target", "Cette alerte ne se modifie pas.");
-  const plan = { notes: [] as string[], confirmation: null, steps: ["Silence dans Alertmanager"] };
+  const plan = { notes: [] as string[], confirmation: null, steps: ["Écriture de la règle", "Prise en compte"] };
 
+  if (action === "infra_alert.update") {
+    const next = params as InfraAlertSettings;
+    if (next.query.includes("(((")) return invalid("query", "La requête est incorrecte.");
+    const keys = (Object.keys(SETTING_LABELS) as (keyof InfraAlertSettings)[]).filter(
+      (key) => next[key] !== alert.settings[key],
+    );
+    if (keys.length === 0) return problem(409, "no_change");
+    return {
+      ...plan,
+      changes: keys.map((key) => ({
+        label: SETTING_LABELS[key],
+        before: String(alert.settings[key]),
+        after: String(next[key]),
+      })),
+      notes: ["Une série déclencherait l'alerte : vm-demo-1."],
+      apply: () => {
+        alert.settings = next;
+      },
+    };
+  }
+  const steps = ["Silence dans Alertmanager"];
   if (action === "infra_alert.mute") {
     const until = new Date(Date.now() + (params.hours ?? 1) * HOUR_MS).toISOString();
     return {
       ...plan,
+      steps,
       changes: [added("Coupure", `${params.hours} h`)],
       notes: alert.muted_until
         ? ["Cette alerte est déjà coupée. La nouvelle durée part de maintenant et remplace l'ancienne."]
@@ -143,6 +173,7 @@ function draftInfraAlert({ action, target, params = {} }: Request, state: State)
   if (!alert.muted_until) return problem(409, "no_change", { detail: "Cette alerte n'est pas coupée." });
   return {
     ...plan,
+    steps,
     changes: [removed("Coupure", "en cours")],
     apply: () => {
       alert.muted_until = null;

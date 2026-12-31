@@ -9,20 +9,26 @@ type Props = {
   defaultValue?: string;
   maxLength?: number;
   placeholder?: string;
+  required?: boolean;
+  type?: "text" | "number";
+  pattern?: string;
+  /** Turns the field into a text area of this height. */
+  rows?: number;
   options?: (string | { value: string; label: string })[];
   onValueChange?: (value: string) => void;
 };
 
 export function FormField(props: Props) {
   const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder } = props;
-  const { options, onValueChange } = props;
+  const { options, onValueChange, rows, pattern, type = "text", required = true } = props;
   const id = useId();
   const control = {
     id,
     name,
     defaultValue: defaultValue ?? (placeholder && options ? "" : undefined),
-    required: true,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onValueChange?.(event.target.value),
+    required,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      onValueChange?.(event.target.value),
     "aria-describedby": hint && `${id}-hint`,
     "aria-invalid": invalid || undefined,
   };
@@ -50,9 +56,20 @@ export function FormField(props: Props) {
             );
           })}
         </select>
+      ) : rows ? (
+        <textarea
+          {...control}
+          rows={rows}
+          maxLength={maxLength}
+          spellCheck={false}
+          className="border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 rounded-lg border bg-transparent px-2.5 py-1.5 text-base outline-none focus-visible:ring-3 aria-invalid:ring-3 md:text-sm"
+        />
       ) : (
         <Input
           {...control}
+          type={type}
+          step={type === "number" ? "any" : undefined}
+          pattern={pattern}
           placeholder={placeholder}
           maxLength={maxLength}
           autoComplete="off"

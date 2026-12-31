@@ -62,6 +62,14 @@ export const Platform = z.discriminatedUnion("platform", [
 export type Platform = z.infer<typeof Platform>;
 export const Platforms = z.object({ items: z.array(Platform) });
 
+export const InfraAlertSettings = z.strictObject({
+  threshold: z.number().nullable(),
+  for: z.string().regex(/^[0-9]+[smhd]$/),
+  severity: z.string().max(32),
+  message: z.string().max(1024),
+  runbook: z.string().max(4096),
+  query: z.string().max(4096),
+});
 export const InfraAlert = z.object({
   name: z.string(),
   editable: z.boolean(),
@@ -220,6 +228,7 @@ export const PlanRequest = z.discriminatedUnion("action", [
     ...wafRequest,
     params: z.strictObject({ vm, force: z.boolean() }),
   }),
+  z.strictObject({ action: z.literal("infra_alert.update"), ...infraAlertRequest, params: InfraAlertSettings }),
   z.strictObject({
     action: z.literal("infra_alert.mute"),
     ...infraAlertRequest,

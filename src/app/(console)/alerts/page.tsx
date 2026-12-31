@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
-import { MuteInfraAlertButton, UnmuteInfraAlertButton } from "@/components/operations/infra-alert-buttons";
+import {
+  EditInfraAlertButton,
+  MuteInfraAlertButton,
+  UnmuteInfraAlertButton,
+} from "@/components/operations/infra-alert-buttons";
 import { Page } from "@/components/page";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
@@ -66,6 +70,7 @@ async function InfraAlerts() {
                 <ResponsiveCell label="Actions">
                   {alert.editable ? (
                     <div className="flex flex-wrap gap-2">
+                      <EditInfraAlertButton alert={alert} />
                       {alert.muted_until ? (
                         <UnmuteInfraAlertButton name={alert.name} />
                       ) : (

@@ -1,6 +1,7 @@
 "use client";
 
-import { MUTE_HOURS } from "@/lib/api/schemas";
+import { type InfraAlert, MUTE_HOURS } from "@/lib/api/schemas";
+import { SEVERITIES, severityLabel } from "@/lib/labels";
 import { FormField } from "./form-field";
 import { OperationDialog } from "./operation-dialog";
 
@@ -45,6 +46,93 @@ export function UnmuteInfraAlertButton({ name }: { name: string }) {
       variant="outline"
       size="sm"
       request={{ action: "infra_alert.unmute", startup: null, target: name }}
+    />
+  );
+}
+
+export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
+  const { settings } = alert;
+  const severities = [...new Set([...SEVERITIES, settings.severity])];
+  return (
+    <OperationDialog
+      trigger="Modifier"
+      title={`Modifier ${alert.name}`}
+      submit="Enregistrer"
+      unavailable="Modification indisponible"
+      variant="outline"
+      size="sm"
+      request={{
+        build: (data) => {
+          const text = (name: string) => String(data.get(name) ?? "");
+          return {
+            action: "infra_alert.update",
+            startup: null,
+            target: alert.name,
+            params: {
+              threshold: settings.threshold === null ? null : Number(text("threshold")),
+              for: text("for").trim(),
+              severity: text("severity"),
+              message: text("message"),
+              runbook: text("runbook"),
+              query: text("query"),
+            },
+          };
+        },
+        fields: (invalid) => (
+          <>
+            {settings.threshold !== null && (
+              <FormField
+                name="threshold"
+                label="Seuil"
+                type="number"
+                hint="Utilisez $seuil dans la requête pour le reprendre."
+                defaultValue={String(settings.threshold)}
+                invalid={isInvalid(invalid, "threshold")}
+              />
+            )}
+            <FormField
+              name="for"
+              label="Durée avant déclenchement"
+              hint="Saisissez un nombre suivi de s, m, h ou d. Exemple : 10m."
+              pattern="[0-9]+[smhd]"
+              defaultValue={settings.for}
+              invalid={isInvalid(invalid, "for")}
+            />
+            <FormField
+              name="severity"
+              label="Gravité"
+              options={severities.map((value) => ({ value, label: severityLabel(value) }))}
+              defaultValue={settings.severity}
+              invalid={isInvalid(invalid, "severity")}
+            />
+            <FormField
+              name="message"
+              label="Message"
+              rows={2}
+              maxLength={1024}
+              defaultValue={settings.message}
+              invalid={isInvalid(invalid, "message")}
+            />
+            <FormField
+              name="runbook"
+              label="Marche à suivre"
+              rows={4}
+              maxLength={4096}
+              required={false}
+              defaultValue={settings.runbook}
+              invalid={isInvalid(invalid, "runbook")}
+            />
+            <FormField
+              name="query"
+              label="Requête"
+              rows={4}
+              maxLength={4096}
+              defaultValue={settings.query}
+              invalid={isInvalid(invalid, "query")}
+            />
+          </>
+        ),
+      }}
     />
   );
 }

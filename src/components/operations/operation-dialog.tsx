@@ -222,13 +222,13 @@ function Review(props: ReviewProps) {
               <dt className="text-muted-foreground first-letter:uppercase">{change.label}</dt>
               <dd className="min-w-0 wrap-anywhere">
                 {change.before !== null && (
-                  <p>
+                  <p className="whitespace-pre-wrap">
                     <span className="text-muted-foreground">{change.after === null ? "Retiré : " : "Avant : "}</span>
                     {change.before}
                   </p>
                 )}
                 {change.after !== null && (
-                  <p>
+                  <p className="whitespace-pre-wrap">
                     <span className="text-muted-foreground">{change.before === null ? "Ajouté : " : "Après : "}</span>
                     {change.after}
                   </p>

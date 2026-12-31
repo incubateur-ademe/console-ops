@@ -114,6 +114,7 @@ const SEVERITY = new Map([
   ["none", "Aucune"],
 ]);
 
+export const SEVERITIES = ["critical", "warning"];
 export const severityLabel = (severity: string): string => SEVERITY.get(severity) ?? (severity || "Inconnue");
 
 const TEMPLATE_LABEL = new Map([
