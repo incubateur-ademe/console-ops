@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { createPlan, getScalingoApps, revealCredential, startOperation } from "@/lib/api";
-import { OperationRequest, PlanRequest, ScalingoRegion } from "@/lib/api/schemas";
+import { OperationRequest, PlanRequest, ScalingoRegion, WriteApi } from "@/lib/api/schemas";
 
 export async function listScalingoApps(region: ScalingoRegion) {
   const apps = await getScalingoApps(ScalingoRegion.parse(region));
@@ -13,8 +13,8 @@ export async function preparePlan(request: PlanRequest) {
   return createPlan(PlanRequest.parse(request));
 }
 
-export async function runPlan(request: OperationRequest) {
-  return startOperation(OperationRequest.parse(request));
+export async function runPlan(api: WriteApi, request: OperationRequest) {
+  return startOperation(WriteApi.parse(api), OperationRequest.parse(request));
 }
 
 export async function readCredential(operationId: string) {

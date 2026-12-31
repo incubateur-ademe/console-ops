@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
 import {
   checkLogLine,
+  checkWafApp,
   createPlan,
   getOperation,
   invalid,
@@ -241,7 +242,7 @@ const platforms = (): MockPlatform[] => [
   },
 ];
 
-const state = { apps: apps(), names: names(), platforms: OUTAGE === "platforms" ? [] : platforms() };
+const state = { wafs: wafs(), apps: apps(), names: names(), platforms: OUTAGE === "platforms" ? [] : platforms() };
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -276,6 +277,7 @@ createServer(async (req, res) => {
     if (url.pathname === "/v1/plans") return reply(createPlan(body, me, state));
     if (url.pathname === "/v1/operations") return reply(startOperation(body, me));
     if (url.pathname === "/v1/checks/log-line") return reply(checkLogLine(body));
+    if (url.pathname === "/v1/checks/waf-app") return reply(checkWafApp(body, me));
     const revealedId = /^\/v1\/operations\/([^/]+)\/credential$/.exec(url.pathname)?.[1];
     if (revealedId) return reply(revealCredential(revealedId, me));
     return fail(404, "not_found");
@@ -299,7 +301,7 @@ createServer(async (req, res) => {
       return respond(200, { items: items.filter((item) => me.role === "secops" || item.startups.length > 0) });
     }
     case "/v1/wafs":
-      return respond(200, { checked_at: minutesAgo(4), items: wafs().filter(visible) });
+      return respond(200, { checked_at: minutesAgo(4), items: state.wafs.filter(visible) });
     case "/v1/names":
       return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
     case "/v1/platforms": {
@@ -315,7 +317,7 @@ createServer(async (req, res) => {
       });
     }
     case "/v1/waf-logs": {
-      const waf = wafs().find((w) => w.app === url.searchParams.get("app"));
+      const waf = state.wafs.find((w) => w.app === url.searchParams.get("app"));
       if (!waf || !visible(waf)) return fail(404, "not_found");
       if (waf.app !== "potager-api") return respond(200, { items: [], next_cursor: null });
       const isLastPage = url.searchParams.has("cursor");

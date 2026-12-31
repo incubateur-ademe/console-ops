@@ -56,7 +56,9 @@ export async function callApi<S extends z.ZodType>(
 
   if (!response.ok) {
     const problem = Problem.safeParse(body);
-    const code = problem.success ? problem.data.code : "unreachable";
+    // The API answers without a Problem on a route it does not know, for an action not deployed yet.
+    const isMissingRoute = isWrite && (response.status === 404 || response.status === 405);
+    const code = problem.success ? problem.data.code : isMissingRoute ? "not_in_service" : "unreachable";
     if (response.status >= 500) logFailure(path, relay.requestId, `${response.status} ${code}`);
     const { request_id, detail, fields, operation_id } = problem.data ?? {};
     return {

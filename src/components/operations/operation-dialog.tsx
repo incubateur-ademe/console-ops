@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { ApiFailure } from "@/lib/api/client";
-import type { Plan, PlanRequest } from "@/lib/api/schemas";
+import { type Plan, type PlanRequest, type WriteApi, writeApiOf } from "@/lib/api/schemas";
 import { writeFailureMessage } from "@/lib/labels";
 import { preparePlan, runPlan } from "./actions";
 import { OperationProgress } from "./operation-progress";
@@ -29,6 +29,8 @@ type Props = {
   closeHref?: string;
   /** Shown once the operation has succeeded. Escape and outside clicks then no longer close the dialog. */
   outcome?: (operationId: string) => React.ReactNode;
+  /** What remains to do or to know once the operation has succeeded. */
+  successNote?: string;
   /** Title of a neutral message when the API cannot prepare the operation, for a service not deployed everywhere. */
   unavailable?: string;
   request: PlanRequest | OperationForm;
@@ -67,17 +69,18 @@ export function OperationDialog({ trigger, variant = "default", size = "default"
 
 type State =
   | { step: "prepare"; pending: boolean; failure?: ApiFailure }
-  | { step: "review"; plan: Plan; pending: boolean; failure?: ApiFailure }
-  | { step: "follow"; operationId: string };
+  | { step: "review"; api: WriteApi; plan: Plan; pending: boolean; failure?: ApiFailure }
+  | { step: "follow"; api: WriteApi; operationId: string };
 
 const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "not_found"]);
 
-type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome" | "unavailable"> & {
+type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome" | "successNote" | "unavailable"> & {
   destructive: boolean;
   onLaunch: (isLaunched: boolean) => void;
 };
 
-function OperationFlow({ title, submit, request, outcome, unavailable, destructive, onLaunch }: FlowProps) {
+function OperationFlow(props: FlowProps) {
+  const { title, submit, request, outcome, successNote, unavailable, destructive, onLaunch } = props;
   const form = "build" in request ? request : null;
   const [initialRequest] = useState(form ? null : (request as PlanRequest));
   const [state, setState] = useState<State>({ step: "prepare", pending: !form });
@@ -90,7 +93,7 @@ function OperationFlow({ title, submit, request, outcome, unavailable, destructi
     const result = await settle(preparePlan(next));
     setState(
       result.ok
-        ? { step: "review", plan: result.data, pending: false }
+        ? { step: "review", api: writeApiOf(next.action), plan: result.data, pending: false }
         : { step: "prepare", pending: false, failure: result },
     );
   }, []);
@@ -99,16 +102,16 @@ function OperationFlow({ title, submit, request, outcome, unavailable, destructi
     if (lastRequest.current) prepare(lastRequest.current);
   };
 
-  const launch = async (plan: Plan, confirmation: string | null) => {
-    setState({ step: "review", plan, pending: true });
+  const launch = async (api: WriteApi, plan: Plan, confirmation: string | null) => {
+    setState({ step: "review", api, plan, pending: true });
     onLaunch(true);
-    const result = await settle(runPlan({ plan_id: plan.id, confirmation }));
+    const result = await settle(runPlan(api, { plan_id: plan.id, confirmation }));
     const operationId = result.ok ? result.data.id : result.operationId;
     if (!operationId) onLaunch(false);
     setState(
       operationId
-        ? { step: "follow", operationId }
-        : { step: "review", plan, pending: false, failure: result.ok ? undefined : result },
+        ? { step: "follow", api, operationId }
+        : { step: "review", api, plan, pending: false, failure: result.ok ? undefined : result },
     );
   };
 
@@ -175,10 +178,12 @@ function OperationFlow({ title, submit, request, outcome, unavailable, destructi
             destructive={destructive}
             onEdit={form ? () => setState({ step: "prepare", pending: false }) : undefined}
             onPrepareAgain={prepareAgain}
-            onLaunch={(confirmation) => launch(state.plan, confirmation)}
+            onLaunch={(confirmation) => launch(state.api, state.plan, confirmation)}
           />
         )}
-        {state.step === "follow" && <OperationProgress id={state.operationId} outcome={outcome} />}
+        {state.step === "follow" && (
+          <OperationProgress api={state.api} id={state.operationId} successNote={successNote} outcome={outcome} />
+        )}
       </div>
     </>
   );
@@ -294,13 +299,17 @@ function Review(props: ReviewProps) {
   );
 }
 
-function PrepareFailure({ failure, unavailable }: { failure: ApiFailure; unavailable?: string }) {
-  if (!unavailable || failure.code !== "upstream_unavailable") return <WriteFailure failure={failure} />;
+const NOT_IN_SERVICE = new Set(["upstream_unavailable", "not_in_service"]);
+
+export function PrepareFailure({ failure, unavailable }: { failure: ApiFailure; unavailable?: string }) {
+  const message = writeFailureMessage(failure.code);
+  const title = failure.code === "no_change" ? message.title : NOT_IN_SERVICE.has(failure.code) && unavailable;
+  if (!title) return <WriteFailure failure={failure} />;
   return (
     <Alert role="status">
       <Info />
-      <AlertTitle>{unavailable}</AlertTitle>
-      <AlertDescription>{failure.detail ?? writeFailureMessage(failure.code).hint}</AlertDescription>
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{failure.detail ?? message.hint}</AlertDescription>
     </Alert>
   );
 }

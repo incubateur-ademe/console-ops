@@ -157,6 +157,10 @@ const PlatformParams = z.discriminatedUnion("platform", [
 export type PlatformParams = z.infer<typeof PlatformParams>;
 const platformRequest = { startup: z.string(), target: target.min(1), params: PlatformParams };
 
+export const VM_MAX_LENGTH = 32;
+const vm = z.string().min(1).max(VM_MAX_LENGTH);
+const wafRequest = { startup: z.string().nullable(), target: target.min(1) };
+
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("source.connect"),
@@ -174,6 +178,12 @@ export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("alias.delete"), startup: z.null(), target }),
   z.strictObject({ action: z.literal("platform.connect"), ...platformRequest }),
   z.strictObject({ action: z.literal("platform.disconnect"), ...platformRequest }),
+  z.strictObject({ action: z.literal("waf.provision"), ...wafRequest, params: z.strictObject({ vm }) }),
+  z.strictObject({
+    action: z.literal("waf.deploy"),
+    ...wafRequest,
+    params: z.strictObject({ vm, force: z.boolean() }),
+  }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 
@@ -190,6 +200,28 @@ export type Plan = z.infer<typeof Plan>;
 
 export const OperationRequest = z.strictObject({ plan_id: z.uuid(), confirmation: z.string().max(256).nullable() });
 export type OperationRequest = z.infer<typeof OperationRequest>;
+
+/** Each API keeps its own plans and operations. */
+export const WriteApi = z.enum(["obs", "waf"]);
+export type WriteApi = z.infer<typeof WriteApi>;
+export const writeApiOf = (action: PlanRequest["action"]): WriteApi => (action.startsWith("waf.") ? "waf" : "obs");
+
+export const WafAppRequest = z.strictObject({
+  app: z.string().max(63),
+  stage: z.enum(["preprod", "prod"]),
+  platform: z.string().max(64),
+  repo: z.string().max(256),
+  branch: z.string().max(256),
+  hosts: z.array(z.string().max(253)).min(1).max(50),
+});
+export type WafAppRequest = z.infer<typeof WafAppRequest>;
+
+export const WafAppCheck = z.object({
+  valid: z.boolean(),
+  messages: z.array(z.string()),
+  block: z.string().nullable(),
+});
+export type WafAppCheck = z.infer<typeof WafAppCheck>;
 
 export const Operation = z.object({
   id: z.uuid(),

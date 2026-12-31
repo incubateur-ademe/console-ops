@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ButtonLink } from "@/components/button-link";
 import { FilterableTable } from "@/components/filterable-table";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
@@ -6,6 +8,7 @@ import { Page } from "@/components/page";
 import { getWafs } from "@/lib/api";
 import type { Me } from "@/lib/api/schemas";
 import { formatDate, wafStatus } from "@/lib/labels";
+import { isSecops } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "WAF" };
 
@@ -14,6 +17,7 @@ export default function WafsPage() {
 }
 
 async function WafList({ me }: { me: Me }) {
+  const actions = isSecops(me) && <ButtonLink href="/waf-check">Ajouter un WAF</ButtonLink>;
   const wafs = await getWafs();
   if (!wafs.ok) {
     return (
@@ -24,9 +28,11 @@ async function WafList({ me }: { me: Me }) {
   }
   if (wafs.data.items.length === 0) {
     return (
-      <Page title="WAF">
+      <Page title="WAF" actions={actions}>
         <EmptyMessage title="Aucun WAF">
-          {process.env.DEMANDE_OPS_URL ? (
+          {isSecops(me) ? (
+            <Link href="/waf-check">Ajoutez un WAF</Link>
+          ) : process.env.DEMANDE_OPS_URL ? (
             <a href={process.env.DEMANDE_OPS_URL}>Faites une demande à secops</a>
           ) : (
             "Faites une demande à secops"
@@ -37,12 +43,11 @@ async function WafList({ me }: { me: Me }) {
     );
   }
 
-  const isSecops = me.role === "secops";
-  const showStartup = isSecops || me.startups.length > 1;
+  const showStartup = isSecops(me) || me.startups.length > 1;
   return (
-    <Page title="WAF" subtitle={`Relevé du ${formatDate(wafs.data.checked_at)}`}>
+    <Page title="WAF" subtitle={`Relevé du ${formatDate(wafs.data.checked_at)}`} actions={actions}>
       <FilterableTable
-        filterLabel={isSecops ? "Filtrer par app, startup ou domaine" : undefined}
+        filterLabel={isSecops(me) ? "Filtrer par app, startup ou domaine" : undefined}
         noMatch="Aucun WAF ne correspond à ce filtre"
         columns={["App", ...(showStartup ? ["Startup"] : []), "État", "Domaines", "Écarts"]}
         rows={wafs.data.items.map((waf) => ({

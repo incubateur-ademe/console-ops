@@ -10,11 +10,14 @@ type Props = {
   maxLength?: number;
   placeholder?: string;
   options?: (string | { value: string; label: string })[];
+  /** Known values offered while typing. Any other value stays allowed. */
+  suggestions?: string[];
   onValueChange?: (value: string) => void;
 };
 
 export function FormField(props: Props) {
-  const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder, options, onValueChange } = props;
+  const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder } = props;
+  const { options, suggestions, onValueChange } = props;
   const id = useId();
   const control = {
     id,
@@ -57,7 +60,15 @@ export function FormField(props: Props) {
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
+          list={suggestions?.length ? `${id}-list` : undefined}
         />
+      )}
+      {suggestions && suggestions.length > 0 && (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((value) => (
+            <option key={value} value={value} />
+          ))}
+        </datalist>
       )}
       {hint && (
         <p id={`${id}-hint`} className="text-muted-foreground text-xs">

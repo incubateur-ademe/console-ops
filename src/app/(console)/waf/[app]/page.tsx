@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Guard } from "@/components/guard";
 import { Loading } from "@/components/loading";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
+import { DeployWafButton, ProvisionWafButton } from "@/components/operations/waf-buttons";
 import { Field, Fields, Page } from "@/components/page";
 import { Pager } from "@/components/pager";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
@@ -12,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getLastDayWafLogs, getWafs } from "@/lib/api";
 import type { Waf } from "@/lib/api/schemas";
 import { formatDate, wafStatus } from "@/lib/labels";
+import { isSecops } from "@/lib/roles";
 import { decodeSegment } from "@/lib/segment";
 
 const PARENT = { label: "WAF", href: "/waf" };
@@ -25,9 +27,9 @@ export default async function WafPage({ params, searchParams }: PageProps<"/waf/
   const { cursor } = await searchParams;
   return (
     <Guard title={name}>
-      {() => (
+      {(me) => (
         <Page title={name} parent={PARENT}>
-          <Configuration name={name} />
+          <Configuration name={name} canWrite={isSecops(me)} />
           <section className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold">Requêtes des dernières 24 heures</h2>
             <Suspense key={String(cursor)} fallback={<Loading />}>
@@ -40,15 +42,17 @@ export default async function WafPage({ params, searchParams }: PageProps<"/waf/
   );
 }
 
-async function Configuration({ name }: { name: string }) {
+async function Configuration({ name, canWrite }: { name: string; canWrite: boolean }) {
   const wafs = await getWafs();
   if (!wafs.ok) return <FailureMessage failure={wafs} subject="Configuration du WAF" />;
   const matches = wafs.data.items.filter((w) => w.app === name);
   if (matches.length === 0) notFound();
-  return matches.map((waf) => <WafCard key={waf.stage} waf={waf} />);
+  const vms = [...new Set(wafs.data.items.flatMap((w) => w.instances.map((i) => i.vm)))].sort();
+  return matches.map((waf) => <WafCard key={waf.stage} waf={waf} vms={canWrite ? vms : null} />);
 }
 
-function WafCard({ waf }: { waf: Waf }) {
+/** `vms` is null for an account that cannot write. */
+function WafCard({ waf, vms }: { waf: Waf; vms: string[] | null }) {
   const paranoia = [
     waf.paranoia_blocking !== undefined && `blocage au niveau ${waf.paranoia_blocking}`,
     waf.paranoia_detection !== undefined && `détection au niveau ${waf.paranoia_detection}`,
@@ -60,7 +64,7 @@ function WafCard({ waf }: { waf: Waf }) {
           <h2>Configuration, {waf.stage}</h2>
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <Fields>
           <Field name="État">
             <StatusBadge {...wafStatus(waf)} />
@@ -97,6 +101,12 @@ function WafCard({ waf }: { waf: Waf }) {
             )}
           </Field>
         </Fields>
+        {vms && (
+          <div className="flex flex-wrap gap-2">
+            <ProvisionWafButton waf={waf} vms={vms} />
+            <DeployWafButton waf={waf} vms={vms} />
+          </div>
+        )}
       </CardContent>
     </Card>
   );

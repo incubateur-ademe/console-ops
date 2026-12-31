@@ -14,7 +14,8 @@ export type MockPlatform = {
   connected_at: string;
   last_line_at: string | null;
 };
-type State = { apps: MockApp[]; names: MockName[]; platforms: MockPlatform[] };
+type MockWaf = { app: string; gaps: string[] };
+type State = { wafs: MockWaf[]; apps: MockApp[]; names: MockName[]; platforms: MockPlatform[] };
 
 type Change = { label: string; before: string | null; after: string | null };
 type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
@@ -22,7 +23,7 @@ type Request = {
   action: string;
   startup: string | null;
   target: string;
-  params?: { startups?: string[]; region?: string; platform?: string };
+  params?: { startups?: string[]; region?: string; platform?: string; vm?: string; force?: boolean };
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
@@ -100,6 +101,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action === "platform.connect" || action === "platform.disconnect") {
     if (me.role !== "secops") return problem(403, "forbidden");
     return draftPlatform(request, state);
+  } else if (action === "waf.provision" || action === "waf.deploy") {
+    if (me.role !== "secops") return problem(403, "forbidden");
+    return draftWaf(request, state);
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }
@@ -264,6 +268,51 @@ function draftPlatform({ action, startup, target, params }: Request, state: Stat
   };
 }
 
+function draftWaf({ action, target, params }: Request, state: State): Draft | Reply {
+  const { vm = "", force } = params ?? {};
+  if (!vm || vm.length > 32) return invalid("vm", "requis, 32 caractères au plus");
+  if (!/^waf-/.test(vm)) return invalid("vm", "VM inconnue");
+  const waf = state.wafs.find((w) => w.app === target);
+  if (!waf) return problem(404, "not_found", { detail: "App absente de l'inventaire." });
+  if (action === "waf.deploy") {
+    if (typeof force !== "boolean") return invalid("force", "requis");
+    return {
+      changes: [added("Déploiement", `${target}-${vm}`), added("Build forcé", force ? "oui" : "non")],
+      notes: [],
+      confirmation: target,
+      steps: ["Mise en file du déploiement"],
+      apply: () => {},
+    };
+  }
+  if (waf.gaps.length === 0) {
+    return problem(409, "no_change", { detail: `${target} est conforme à l'inventaire.` });
+  }
+  return {
+    changes: [added("Ressource Coolify", `${target}-${vm}`), added("Variable BACKEND_URL", "définie")],
+    notes: ["Le provision ne déploie pas : lancer ensuite le premier déploiement."],
+    confirmation: target,
+    steps: ["Provision dans Coolify"],
+    apply: () => {
+      waf.gaps = [];
+    },
+  };
+}
+
+type WafApp = { app: string; stage: string; platform?: string; repo: string; branch: string; hosts: string[] };
+
+export function checkWafApp({ app, stage, platform, repo, branch, hosts }: WafApp, me: Account): Reply {
+  if (me.role !== "secops") return problem(403, "forbidden");
+  const messages = [
+    ...(VALID_NAME.test(app) ? [] : ["app : minuscules, chiffres et tirets seulement"]),
+    ...(platform === "scalingo" ? [] : ["platform : valeurs attendues : scalingo"]),
+    ...hosts.filter((host) => !host.includes(".")).map((host) => `hosts : ${host} n'est pas un domaine`),
+  ];
+  const lines = [`- name: ${app}`, `  stage: ${stage}`, `  repo: ${repo}`, `  branch: ${branch}`, "  hosts:"];
+  const block = [...lines, ...hosts.map((host) => `    - ${host}`)].join("\n");
+  const valid = messages.length === 0;
+  return { status: 200, body: { valid, messages, block: valid ? block : null } };
+}
+
 export function createPlan(request: Request, me: Account, state: State): Reply {
   const result = draft(request, me, state);
   if ("status" in result) return result;
@@ -327,7 +376,7 @@ function view(operation: StoredOperation) {
   const { plan, id, startedAt } = operation;
   const last = plan.steps.length - 1;
   const done = Math.floor((Date.now() - startedAt) / STEP_MS);
-  const failsAt = plan.target.includes("fail") ? 2 : Number.POSITIVE_INFINITY;
+  const failsAt = plan.target.includes("fail") ? Math.min(2, last) : Number.POSITIVE_INFINITY;
   const failed = done > failsAt;
   const status = failed ? "failed" : done > last ? "succeeded" : "running";
   if (status === "succeeded" && !operation.applied) {
@@ -346,6 +395,7 @@ function view(operation: StoredOperation) {
         detail: "révocation non vérifiée : la console a redémarré depuis le retrait",
       };
     }
+    if (plan.action === "waf.deploy") return { name, result: "ok", detail: "déploiement mock-1 mis en file" };
     return name === "Message à secops"
       ? { name, result: "no_response", detail: "Le message n'est pas parti. Prévenez secops." }
       : { name, result: "ok" };

@@ -8,15 +8,15 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
 import type { ApiResult } from "@/lib/api/client";
-import type { Operation } from "@/lib/api/schemas";
+import type { Operation, WriteApi } from "@/lib/api/schemas";
 import { operationStatus, stepStatus } from "@/lib/labels";
 
 const POLL_MS = 1_500;
 const MAX_FAILURES = 3;
 
-type Props = { id: string; outcome?: (operationId: string) => React.ReactNode };
+type Props = { api: WriteApi; id: string; successNote?: string; outcome?: (operationId: string) => React.ReactNode };
 
-export function OperationProgress({ id, outcome }: Props) {
+export function OperationProgress({ api, id, successNote, outcome }: Props) {
   const [operation, setOperation] = useState<Operation | null>(null);
   const [lost, setLost] = useState<"unavailable" | "unknown" | null>(null);
 
@@ -27,7 +27,7 @@ export function OperationProgress({ id, outcome }: Props) {
     let failures = 0;
 
     const poll = async () => {
-      const result = await readOperation(id, controller.signal);
+      const result = await readOperation(api, id, controller.signal);
       if (controller.signal.aborted) return;
       if (result?.ok) {
         failures = 0;
@@ -45,7 +45,7 @@ export function OperationProgress({ id, outcome }: Props) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [id, lost]);
+  }, [api, id, lost]);
 
   const isRunning = !operation || operation.status === "running";
 
@@ -105,6 +105,7 @@ export function OperationProgress({ id, outcome }: Props) {
         </p>
       )}
 
+      {operation?.status === "succeeded" && successNote && <p>{successNote}</p>}
       {operation?.status === "succeeded" && outcome?.(operation.id)}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -120,9 +121,9 @@ export function OperationProgress({ id, outcome }: Props) {
   );
 }
 
-async function readOperation(id: string, signal: AbortSignal): Promise<ApiResult<Operation> | null> {
+async function readOperation(api: WriteApi, id: string, signal: AbortSignal): Promise<ApiResult<Operation> | null> {
   try {
-    const response = await fetch(`/api/operations/${id}`, { signal });
+    const response = await fetch(`/api/operations/${id}?api=${api}`, { signal });
     return response.ok ? await response.json() : null;
   } catch {
     return null;

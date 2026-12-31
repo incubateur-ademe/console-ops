@@ -137,6 +137,8 @@ export function failureMessage(code: string): { title: string; hint: string } {
       return { title: "Adresse incorrecte", hint: "Revenez à la première page." };
     case "identity_unavailable":
       return { title: "Vérification de session impossible", hint: "Réessayez dans une minute." };
+    case "not_in_service":
+      return { title: "Service indisponible", hint: "Cette action n'est pas encore en service." };
     case "unreachable":
     case "upstream_unavailable":
       return { title: "Service indisponible", hint: "Réessayez dans une minute." };

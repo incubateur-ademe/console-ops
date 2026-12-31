@@ -19,8 +19,12 @@ import {
   Platforms,
   ScalingoApps,
   type ScalingoRegion,
+  WafAppCheck,
+  type WafAppRequest,
   WafEvents,
   Wafs,
+  type WriteApi,
+  writeApiOf,
 } from "./schemas.ts";
 
 const getRelay = cache(async (): Promise<Relay> => {
@@ -33,6 +37,7 @@ const getRelay = cache(async (): Promise<Relay> => {
 
 const obsUrl = () => process.env.OBS_CONSOLE_URL;
 const wafUrl = () => process.env.WAF_OPS_URL;
+const writeUrl = (api: WriteApi) => (api === "waf" ? wafUrl() : obsUrl());
 
 /** Both APIs compute the same role, so one takes over when the other is down. */
 export const getMe = cache(async (): Promise<ApiResult<Me>> => {
@@ -65,20 +70,28 @@ export async function getHistory(cursor?: string) {
   return callApi(obsUrl(), `/v1/history${query}`, History, await getRelay());
 }
 
-export const getOperation = async (id: string) =>
-  callApi(obsUrl(), `/v1/operations/${encodeURIComponent(id)}`, Operation, await getRelay());
+export const getOperation = async (api: WriteApi, id: string) =>
+  callApi(writeUrl(api), `/v1/operations/${encodeURIComponent(id)}`, Operation, await getRelay());
 
-export const createPlan = (request: PlanRequest) => write("/v1/plans", Plan, request);
+export const createPlan = (request: PlanRequest) => write(writeApiOf(request.action), "/v1/plans", Plan, request);
 
-export const startOperation = (request: OperationRequest) => write("/v1/operations", Operation, request);
+export const startOperation = (api: WriteApi, request: OperationRequest) =>
+  write(api, "/v1/operations", Operation, request);
 
-export const checkLogLine = (line: string) => write("/v1/checks/log-line", LogLineCheck, { line });
+export const checkLogLine = (line: string) => write("obs", "/v1/checks/log-line", LogLineCheck, { line });
+
+export const checkWafApp = (request: WafAppRequest) => write("waf", "/v1/checks/waf-app", WafAppCheck, request);
 
 export const revealCredential = (operationId: string) =>
-  write(`/v1/operations/${encodeURIComponent(operationId)}/credential`, Credential, {});
+  write("obs", `/v1/operations/${encodeURIComponent(operationId)}/credential`, Credential, {});
 
-async function write<S extends z.ZodType>(path: string, schema: S, payload: unknown): Promise<ApiResult<z.output<S>>> {
+async function write<S extends z.ZodType>(
+  api: WriteApi,
+  path: string,
+  schema: S,
+  payload: unknown,
+): Promise<ApiResult<z.output<S>>> {
   const relay = await getRelay();
   if (!isSameOrigin(await headers())) return { ok: false, code: "forbidden", requestId: relay.requestId };
-  return callApi(obsUrl(), path, schema, relay, payload);
+  return callApi(writeUrl(api), path, schema, relay, payload);
 }
