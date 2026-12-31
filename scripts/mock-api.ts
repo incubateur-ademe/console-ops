@@ -119,7 +119,7 @@ const events = (secops: boolean, page: number) =>
     blocked: i !== 3,
     rules: [
       {
-        id: "942100",
+        id: 942100,
         message: "SQL Injection Attack Detected via libinjection",
         field: i % 2 ? "ARGS:q" : "ARGS:commentaire",
         excerpt: secops ? "1' OR '1'='1" : null,

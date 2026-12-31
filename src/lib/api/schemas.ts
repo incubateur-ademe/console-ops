@@ -52,7 +52,7 @@ export const WafEvent = z.object({
   blocked: z.boolean(),
   rules: z.array(
     z.object({
-      id: z.string(),
+      id: z.number().int(),
       message: z.string(),
       field: z.string().nullable(),
       excerpt: z.string().nullable(),
