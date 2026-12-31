@@ -1,0 +1,39 @@
+---
+title: Format des logs
+---
+
+Écrivez chaque log sur la sortie standard, en JSON, sur une seule ligne.
+
+```json
+{"timestamp":"2026-01-15T09:12:03.418Z","level":"error","level_src":"fatal","message":"Export interrompu","logger":"export","request_id":"00000000-0000-4000-8000-000000000000"}
+```
+
+## Champs
+
+| Champ | Valeur |
+| --- | --- |
+| `timestamp` | Date ISO 8601 en UTC, avec les millisecondes |
+| `level` | `error`, `warn` ou `info` |
+| `level_src` | Niveau d'origine, s'il a été converti |
+| `message` | Phrase lisible |
+| `logger` | Nom du module |
+| `request_id` | Valeur de l'en-tête `X-Request-ID`. Utilisez `trace_id` si votre app est tracée |
+
+## Données interdites
+
+- Donnée personnelle, adresse mail comprise
+- Mot de passe, jeton ou cookie
+- URL avec ses paramètres
+- Adresse IP complète
+
+## Volume
+
+- N'écrivez pas une ligne par requête HTTP. Les logs du routeur les contiennent déjà.
+- Désactivez le niveau `debug` en production.
+
+## Mise en place
+
+1. Configurez la sortie JSON de votre bibliothèque de logs.
+2. Produisez une ligne en local et comparez-la au tableau des champs.
+3. Déployez l'app.
+4. Ouvrez l'app dans la console et contrôlez la date de la dernière ligne reçue.

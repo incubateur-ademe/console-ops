@@ -1,8 +1,9 @@
 "use client";
 
-import { AppWindow, History, ShieldCheck } from "lucide-react";
+import { AppWindow, ArrowLeft, BookOpen, History, type LucideIcon, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { DocsSearch } from "@/components/docs/search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Sidebar,
@@ -10,12 +11,14 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import type { DocsGroup } from "@/lib/docs";
 
 const ENTRIES = [
   { href: "/apps", label: "Apps", Icon: AppWindow },
@@ -39,38 +42,42 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
   );
 }
 
-type Props = { account: { name: string; role: string } | null; showPages: boolean };
+type Props = { account: { name: string; role: string } | null; showPages: boolean; docs: DocsGroup[] };
 
-export function AccountMenu({ account, showPages }: Props) {
-  const pathname = usePathname();
-  const { setOpenMobile } = useSidebar();
+export function AccountMenu({ account, showPages, docs }: Props) {
+  const inDocs = isActive(usePathname(), "/docs");
   return (
     <>
       <SidebarContent>
-        {showPages && (
+        {inDocs ? (
+          <>
+            <SidebarGroup>
+              <SidebarGroupContent className="flex flex-col gap-2">
+                <SidebarMenu>
+                  <MenuLink href="/" label="Retour à la console" Icon={ArrowLeft} />
+                </SidebarMenu>
+                <DocsSearch />
+              </SidebarGroupContent>
+            </SidebarGroup>
+            {docs.map(({ name, pages }) => (
+              <SidebarGroup key={name}>
+                <SidebarGroupLabel>{name}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {pages.map((page) => (
+                      <MenuLink key={page.url} href={page.url} label={page.name} />
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
+          </>
+        ) : (
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {ENTRIES.map(({ href, label, Icon }) => {
-                  const active = pathname === href || pathname.startsWith(`${href}/`);
-                  return (
-                    <SidebarMenuItem key={href}>
-                      <SidebarMenuButton
-                        isActive={active}
-                        render={
-                          <Link
-                            href={href}
-                            aria-current={active ? "page" : undefined}
-                            onClick={() => setOpenMobile(false)}
-                          />
-                        }
-                      >
-                        <Icon />
-                        <span>{label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
+                {showPages && ENTRIES.map((entry) => <MenuLink key={entry.href} {...entry} />)}
+                <MenuLink href="/docs" label="Documentation" Icon={BookOpen} />
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -86,4 +93,24 @@ export function AccountMenu({ account, showPages }: Props) {
       )}
     </>
   );
+}
+
+function MenuLink({ href, label, Icon }: { href: string; label: string; Icon?: LucideIcon }) {
+  const active = isActive(usePathname(), href);
+  const { setOpenMobile } = useSidebar();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        render={<Link href={href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)} />}
+      >
+        {Icon && <Icon />}
+        <span>{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }

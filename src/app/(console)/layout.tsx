@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AccountMenu, AppSidebar } from "@/components/navigation";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { getMe } from "@/lib/api";
+import { getDocsGroups } from "@/lib/docs";
 import { ROLE } from "@/lib/labels";
 import { canSeeApps } from "@/lib/roles";
 
@@ -30,6 +31,7 @@ async function CurrentAccountMenu() {
     <AccountMenu
       account={me.ok ? { name: me.data.user, role: ROLE[me.data.role] } : null}
       showPages={me.ok && canSeeApps(me.data)}
+      docs={getDocsGroups()}
     />
   );
 }

@@ -126,3 +126,15 @@
     @apply font-sans;
   }
 }
+
+@layer components {
+  .docs :not(pre) > code {
+    @apply bg-muted rounded px-1.5 py-0.5 text-[0.85em] break-words;
+  }
+  .docs pre span {
+    color: var(--shiki-light);
+  }
+  .dark .docs pre span {
+    color: var(--shiki-dark);
+  }
+}

@@ -1,9 +1,14 @@
+import { createMDX } from "fumadocs-mdx/next";
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  rewrites: async () => [
+    { source: "/:file(llms\\.txt|llms-full\\.txt)", destination: "/api/docs-markdown/:file" },
+    { source: "/docs/:page([^/]+\\.md)", destination: "/api/docs-markdown/docs/:page" },
+  ],
   headers: async () => [
     {
       source: "/:path*",
@@ -16,4 +21,4 @@ const config: NextConfig = {
   ],
 };
 
-export default config;
+export default createMDX()(config);

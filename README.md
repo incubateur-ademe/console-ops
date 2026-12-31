@@ -12,9 +12,15 @@ Un oauth2-proxy placé devant la console gère la connexion GitHub. La console t
 | ---------------- | ------------------------ |
 | `secops`         | Toutes les startups      |
 | `team`           | Les startups de l'équipe |
-| `member`, `none` | L'accueil                |
+| `member`, `none` | La documentation         |
 
 Quand une API est en panne, les pages qui dépendent de l'autre restent utilisables.
+
+## Documentation
+
+Les pages sont des fichiers MDX dans `src/content/docs`, servis sous `/docs` avec Fumadocs. `meta.json` fixe leur ordre et leurs groupes. Leur contenu est public, comme le dépôt.
+
+Chaque page existe en Markdown à l'adresse `/docs/<page>.md`. `/llms.txt` liste les pages et `/llms-full.txt` les regroupe.
 
 ## Développement
 

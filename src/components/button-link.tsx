@@ -1,12 +1,13 @@
 "use client";
 
+import { cn } from "cn";
 import { LoaderCircle } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 
 export function ButtonLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className={buttonVariants({ variant: "outline" })}>
+    <Link href={href} className={cn(buttonVariants({ variant: "outline" }))}>
       {children}
       <PendingIndicator />
     </Link>
