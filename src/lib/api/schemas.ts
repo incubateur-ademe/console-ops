@@ -136,6 +136,18 @@ export const Recipient = z.object({
 export type Recipient = z.infer<typeof Recipient>;
 export const Recipients = z.object({ items: z.array(Recipient) });
 
+export const PushKey = z.object({ public_key: z.string() });
+
+export const PushSubscriptionEntry = z.object({
+  name: z.string(),
+  /** `null` covers the alerts of every startup. */
+  startup: z.string().nullable(),
+  created_at: date,
+  endpoint_hash: z.string(),
+});
+export type PushSubscriptionEntry = z.infer<typeof PushSubscriptionEntry>;
+export const PushSubscriptions = z.object({ items: z.array(PushSubscriptionEntry) });
+
 export const Credential = z.object({
   fields: z.array(z.object({ name: z.string(), value: z.string(), secret: z.boolean() })).min(1),
 });
@@ -223,6 +235,7 @@ export const History = z.object({
 });
 
 const target = z.string().max(128);
+const pushTarget = { startup: z.string().nullable(), target };
 
 const PlatformParams = z.discriminatedUnion("platform", [
   z.strictObject({ platform: z.literal("coolify") }),
@@ -292,6 +305,16 @@ export const PlanRequest = z.discriminatedUnion("action", [
     params: z.strictObject({ type: z.enum(RECIPIENT_TYPES), address: z.string() }),
   }),
   z.strictObject({ action: z.literal("recipient.delete"), ...alertTarget }),
+  z.strictObject({
+    action: z.literal("push.subscribe"),
+    ...pushTarget,
+    params: z.strictObject({
+      endpoint: z.url().max(2048),
+      p256dh: z.string().max(256),
+      auth: z.string().max(64),
+    }),
+  }),
+  z.strictObject({ action: z.literal("push.unsubscribe"), ...pushTarget }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

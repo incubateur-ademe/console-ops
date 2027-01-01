@@ -20,6 +20,8 @@ import {
   Plan,
   type PlanRequest,
   Platforms,
+  PushKey,
+  PushSubscriptions,
   Recipients,
   ScalingoApps,
   type ScalingoRegion,
@@ -67,6 +69,14 @@ export const getAlerts = cache(async () => callApi(obsUrl(), "/v1/alerts", Alert
 
 export const getRecipients = cache(async () => callApi(obsUrl(), "/v1/recipients", Recipients, await getRelay()));
 
+export const getPushKey = cache(async () =>
+  flagMissingRoute(await callApi(obsUrl(), "/v1/push-key", PushKey, await getRelay())),
+);
+
+export const getPushSubscriptions = cache(async () =>
+  flagMissingRoute(await callApi(obsUrl(), "/v1/push-subscriptions", PushSubscriptions, await getRelay())),
+);
+
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,7 +109,7 @@ export const checkLogLine = (line: string) => write("obs", "/v1/checks/log-line"
 export const checkWafApp = async (request: WafAppRequest) =>
   flagMissingRoute(await write("waf", "/v1/checks/waf-app", WafAppCheck, request));
 
-/** waf-ops answers `not_found` for a route it does not know too, only without a `detail`. */
+/** An API may answer `not_found` for a route it does not know too, only without a `detail`. */
 function flagMissingRoute<T>(result: ApiResult<T>): ApiResult<T> {
   return !result.ok && result.code === "not_found" && !result.detail ? { ...result, code: "not_in_service" } : result;
 }

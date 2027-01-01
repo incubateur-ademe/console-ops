@@ -9,7 +9,8 @@
 import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
 import { mockAlerts, mockRecipients, recipientView } from "./mock-alerts.ts";
-import { invalid, type Reply } from "./mock-replies.ts";
+import { mockPushSubscriptions, PUSH_OUT_OF_SERVICE, PUSH_PUBLIC_KEY, pushView } from "./mock-push.ts";
+import { invalid, problem, type Reply } from "./mock-replies.ts";
 import {
   checkLogLine,
   checkWafApp,
@@ -343,6 +344,7 @@ const state = {
   ceilings: ceilings(),
   alerts: OUTAGE === "alerts" ? [] : mockAlerts(),
   recipients: OUTAGE === "alerts" ? [] : mockRecipients(),
+  pushSubscriptions: OUTAGE === "push" ? [] : mockPushSubscriptions(),
 };
 
 createServer(async (req, res) => {
@@ -413,6 +415,12 @@ createServer(async (req, res) => {
       return respond(200, { items: state.alerts.filter(visible) });
     case "/v1/recipients":
       return respond(200, { items: state.recipients.filter(visible).map((r) => recipientView(r, state.alerts)) });
+    case "/v1/push-key":
+      return OUTAGE === "push"
+        ? reply(problem(503, "upstream_unavailable", PUSH_OUT_OF_SERVICE))
+        : respond(200, { public_key: PUSH_PUBLIC_KEY });
+    case "/v1/push-subscriptions":
+      return respond(200, { items: state.pushSubscriptions.filter((s) => s.user === me.user).map(pushView) });
     case "/v1/platforms": {
       if (me.role !== "secops") return fail(403, "forbidden");
       const key = (p: MockPlatform) => `${p.platform}/${p.target}`;

@@ -16,7 +16,8 @@ import { settle } from "./settle";
 
 export type OperationForm = {
   fields: (invalid: Set<string>) => React.ReactNode;
-  build: (data: FormData) => PlanRequest;
+  /** `null` cancels the check, `fields` then tells why. */
+  build: (data: FormData) => PlanRequest | Promise<PlanRequest | null>;
 };
 
 type Props = {
@@ -98,6 +99,13 @@ function OperationFlow(props: FlowProps) {
     );
   }, []);
 
+  const submitForm = async ({ build }: OperationForm, data: FormData) => {
+    setState({ step: "prepare", pending: true });
+    const next = await build(data);
+    if (next) await prepare(next);
+    else setState({ step: "prepare", pending: false });
+  };
+
   const prepareAgain = () => {
     if (lastRequest.current) prepare(lastRequest.current);
   };
@@ -137,7 +145,7 @@ function OperationFlow(props: FlowProps) {
           className="flex flex-col gap-4 [&[hidden]]:hidden"
           onSubmit={(event) => {
             event.preventDefault();
-            prepare(form.build(new FormData(event.currentTarget)));
+            submitForm(form, new FormData(event.currentTarget));
           }}
         >
           {form.fields(new Set(failure?.fields?.map((field) => field.name)))}

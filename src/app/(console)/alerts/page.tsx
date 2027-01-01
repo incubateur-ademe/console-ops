@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BrowserNotifications } from "@/components/browser-notifications";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
 import {
@@ -31,6 +32,7 @@ export default function AlertsPage() {
       {(me) => (
         <Page title={TITLE}>
           <TeamAlerts me={me} />
+          <BrowserNotifications me={me} />
           {isSecops(me) && <InfraAlerts />}
         </Page>
       )}

@@ -17,6 +17,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static script, it must run before the first paint. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Browsers fetch a manifest without cookies by default, the login proxy would refuse it. */}
+        <link rel="manifest" href="/web-manifest" crossOrigin="use-credentials" />
       </head>
       <body>
         <TooltipProvider>{children}</TooltipProvider>

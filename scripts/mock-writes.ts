@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type AlertParams, draftAlert, draftRecipient, type MockAlert, type MockRecipient } from "./mock-alerts.ts";
+import { draftPush, type MockPush, type PushParams } from "./mock-push.ts";
 import { added, type Change, type Draft, invalid, type Json, problem, type Reply, removed } from "./mock-replies.ts";
 
 type Account = { user: string; role: string; startups: string[] };
@@ -41,6 +42,7 @@ type State = {
   ceilings: MockCeiling[];
   alerts: MockAlert[];
   recipients: MockRecipient[];
+  pushSubscriptions: MockPush[];
 };
 
 type Request = {
@@ -56,7 +58,8 @@ type Request = {
     hours?: number;
     tier?: number;
   } & Partial<InfraAlertSettings> &
-    AlertParams;
+    AlertParams &
+    PushParams;
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
@@ -282,6 +285,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action.startsWith("alert.") || action.startsWith("recipient.")) {
     if (me.role !== "secops" && !me.startups.includes(startup ?? "")) return problem(403, "forbidden");
     return action.startsWith("alert.") ? draftAlert(request, state) : draftRecipient(request, state);
+  } else if (action.startsWith("push.")) {
+    const isAllowed = me.role === "secops" || (startup !== null && me.startups.includes(startup));
+    return isAllowed ? draftPush(request, me.user, state.pushSubscriptions) : problem(403, "forbidden");
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }
