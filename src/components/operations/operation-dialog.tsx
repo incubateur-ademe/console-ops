@@ -325,7 +325,11 @@ export function WriteFailure({ failure, hint }: { failure: ApiFailure; hint?: st
       <AlertTitle>{message.title}</AlertTitle>
       <AlertDescription>
         {failure.fields?.length ? (
-          failure.fields.map((field) => <p key={field.name}>{field.message}</p>)
+          failure.fields.map((field) => (
+            <p key={field.name} className="first-letter:uppercase">
+              {field.message}
+            </p>
+          ))
         ) : (
           <p>{hint ?? failure.detail ?? message.hint}</p>
         )}

@@ -168,6 +168,7 @@ export function draftAlert({ action, startup, target, params }: AlertRequest, st
 function addressError(type: string, address: string): string | null {
   if (type === "mail") return address.split("@").length === 2 ? null : "Cette adresse mail est invalide.";
   const url = URL.canParse(address) ? new URL(address) : null;
+  if (/[{}]/.test(address)) return "accolades refusées dans l'URL";
   if (url?.protocol !== "https:" || url.port || url.username || url.password) {
     return "Une adresse https sans identifiant ni port est attendue.";
   }
