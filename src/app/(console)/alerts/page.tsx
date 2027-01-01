@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { BrowserNotifications } from "@/components/browser-notifications";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
@@ -31,6 +32,7 @@ export default function AlertsPage() {
     <Guard title={TITLE}>
       {(me) => (
         <Page title={TITLE}>
+          <AutoRefresh />
           <TeamAlerts me={me} />
           <BrowserNotifications me={me} />
           {isSecops(me) && <InfraAlerts />}
