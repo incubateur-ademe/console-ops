@@ -7,6 +7,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   // The development server prints Server Action arguments, and a pasted log line can hold a secret.
   logging: { serverFunctions: false },
+  // Alert messages link to /app/<name>.
+  redirects: async () => [{ source: "/app/:name", destination: "/apps/:name", permanent: false }],
   rewrites: async () => [
     { source: "/:file(llms\\.txt|llms-full\\.txt)", destination: "/api/docs-markdown/:file" },
     { source: "/docs/:page([^/]+\\.md)", destination: "/api/docs-markdown/docs/:page" },
