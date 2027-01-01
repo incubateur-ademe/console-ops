@@ -156,20 +156,29 @@ function draftCeiling({ action, startup, target, params }: Request, state: State
   const ceiling = state.ceilings.find((c) => c.startup === target);
   const tier = params?.tier ?? 0;
   if (!ceiling || startup !== target) return problem(404, "not_found");
-  if (!TIERS.includes(tier)) return invalid("tier", "Ce palier n'existe pas.");
+  if (!TIERS.includes(tier)) return invalid("params.tier", `Un palier parmi [${TIERS.join(" ")}] est attendu.`);
+  if (process.env.OUTAGE === "ceilings") {
+    return problem(503, "upstream_unavailable", {
+      detail: "Le réglage des plafonds n'est pas encore en service.",
+    });
+  }
   const isMax = action === "ceiling.set_max";
-  if (tier === (isMax ? ceiling.max_tier : ceiling.tier)) return problem(409, "no_change");
-  if (!isMax && tier > ceiling.max_tier) return invalid("tier", "Ce palier dépasse le palier maximal.");
+  if (!isMax && tier > ceiling.max_tier) {
+    return invalid("params.tier", `Le maximum de la startup est de ${ceiling.max_tier} lignes par minute.`);
+  }
+  if (tier === (isMax ? ceiling.max_tier : ceiling.tier)) {
+    return problem(409, "no_change", { detail: "Ce palier est déjà en place." });
+  }
   const change = (label: string, before: number): Change => ({ label, before: String(before), after: String(tier) });
   const lowers = isMax && tier < ceiling.tier;
   return {
     changes: [
-      ...(isMax ? [change("Palier maximal", ceiling.max_tier)] : []),
-      ...(!isMax || lowers ? [change("Palier", ceiling.tier)] : []),
+      ...(isMax ? [change("maximum", ceiling.max_tier)] : []),
+      ...(!isMax || lowers ? [change("palier", ceiling.tier)] : []),
     ],
     notes: [],
     confirmation: null,
-    steps: ["Écriture du plafond", "Prise en compte"],
+    steps: ["Commit", "Table de Vector"],
     apply: () => {
       if (isMax) ceiling.max_tier = tier;
       if (!isMax || lowers) ceiling.tier = tier;
@@ -490,6 +499,13 @@ function view(operation: StoredOperation) {
         name,
         result: "skipped",
         detail: "révocation non vérifiée : la console a redémarré depuis le retrait",
+      };
+    }
+    if (name === "Table de Vector" && plan.target === "bibliotheque") {
+      return {
+        name,
+        result: "skipped",
+        detail: "Le palier est enregistré mais pas encore appliqué. Nouvel essai automatique toutes les cinq minutes.",
       };
     }
     if (plan.action === "waf.deploy") return { name, result: "ok", detail: "déploiement mock-1 mis en file" };

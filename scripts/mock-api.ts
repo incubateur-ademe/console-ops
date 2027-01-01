@@ -1,7 +1,8 @@
 /**
  * Mock API for local development. Startups and apps are made up.
  * The session cookie value picks the role: secops, team, empty, member or none.
- * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms mimics platforms not in service yet.
+ * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms and OUTAGE=ceilings mimic
+ * a feature not in service yet.
  * LATENCY_MS=1500 delays every response by 1.5 seconds.
  * Connecting an app named "unknown…" is refused, and an app name containing "fail" stops the operation.
  */
@@ -324,11 +325,14 @@ const infraAlerts = (): MockInfraAlert[] => [
   },
 ];
 
-const ceilings = (): MockCeiling[] => [
-  { startup: "bibliotheque", tier: 5_000, max_tier: 5_000, current_rate: null },
+const allCeilings = (): MockCeiling[] => [
+  { startup: "bibliotheque", tier: 5_000, max_tier: 5_000, current_rate: 0 },
   { startup: "boussole", tier: 15_000, max_tier: 30_000, current_rate: 15_000 },
   { startup: "potager", tier: 5_000, max_tier: 15_000, current_rate: 4_210 },
 ];
+
+const ceilings = (): MockCeiling[] =>
+  OUTAGE === "ceilings" ? allCeilings().map((c) => ({ ...c, current_rate: null })) : allCeilings();
 
 const state = {
   wafs: wafs(),

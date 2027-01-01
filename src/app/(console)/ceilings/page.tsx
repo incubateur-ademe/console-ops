@@ -29,10 +29,10 @@ async function Ceilings({ me }: { me: Me }) {
   return (
     <Page
       title="Plafonds"
-      subtitle="En lignes par minute. Au-delà du palier, les logs sont perdus jusqu'à la minute suivante."
+      subtitle="En lignes par minute, toutes les apps de la startup réunies. Les lignes au-delà du palier sont perdues."
     >
       {items.length === 0 ? (
-        <EmptyMessage title="Aucun plafond">Branchez une app pour suivre son débit.</EmptyMessage>
+        <EmptyMessage title="Aucune startup">Prévenez secops si la vôtre manque.</EmptyMessage>
       ) : (
         <ResponsiveTable columns={["Startup", "Débit actuel", "État", "Palier", "Palier maximal", "Actions"]}>
           {items.map((ceiling) => {
