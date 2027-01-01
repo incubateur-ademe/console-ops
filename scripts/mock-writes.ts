@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { type AlertParams, draftAlert, draftRecipient, type MockAlert, type MockRecipient } from "./mock-alerts.ts";
+import { added, type Change, type Draft, invalid, type Json, problem, type Reply, removed } from "./mock-replies.ts";
 
-type Json = Record<string, unknown>;
-export type Reply = { status: number; body: unknown };
 type Account = { user: string; role: string; startups: string[] };
 type MockApp = { name: string; startup: string | null; platform: string; region?: string; source: Json };
 type MockName = { name: string; sources: string[]; startups: string[]; match: string };
@@ -39,10 +39,10 @@ type State = {
   platforms: MockPlatform[];
   infraAlerts: MockInfraAlert[];
   ceilings: MockCeiling[];
+  alerts: MockAlert[];
+  recipients: MockRecipient[];
 };
 
-type Change = { label: string; before: string | null; after: string | null };
-type Draft = { changes: Change[]; notes: string[]; confirmation: string | null; steps: string[]; apply: () => void };
 type Request = {
   action: string;
   startup: string | null;
@@ -55,7 +55,8 @@ type Request = {
     force?: boolean;
     hours?: number;
     tier?: number;
-  } & Partial<InfraAlertSettings>;
+  } & Partial<InfraAlertSettings> &
+    AlertParams;
 };
 type StoredPlan = Request & Draft & { id: string; owner: string; operationId?: string };
 type StoredOperation = { plan: StoredPlan; id: string; startedAt: number; applied: boolean; revealed: boolean };
@@ -87,13 +88,6 @@ const VALID_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const plans = new Map<string, StoredPlan>();
 const operations = new Map<string, StoredOperation>();
 
-export const problem = (status: number, code: string, extra: Json = {}): Reply => ({
-  status,
-  body: { title: code, status, code, ...extra },
-});
-export const invalid = (name: string, message: string) =>
-  problem(422, "invalid_params", { fields: [{ name, message }] });
-
 const REQUIRED_LOG_FIELDS = ["timestamp", "level", "message", "logger"];
 
 export function checkLogLine({ line }: { line: string }): Reply {
@@ -114,9 +108,6 @@ export function checkLogLine({ line }: { line: string }): Reply {
   }
   return { status: 200, body: { status: problems.length ? "not_conform" : "conform", problems } };
 }
-
-const added = (label: string, after: string): Change => ({ label, before: null, after });
-const removed = (label: string, before: string): Change => ({ label, before, after: null });
 
 const HOUR_MS = 60 * 60 * 1000;
 const SETTING_LABELS: Record<keyof InfraAlertSettings, string> = {
@@ -288,6 +279,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action === "ceiling.set" || action === "ceiling.set_max") {
     const isAllowed = me.role === "secops" || (action === "ceiling.set" && me.startups.includes(target));
     return isAllowed ? draftCeiling(request, state) : problem(403, "forbidden");
+  } else if (action.startsWith("alert.") || action.startsWith("recipient.")) {
+    if (me.role !== "secops" && !me.startups.includes(startup ?? "")) return problem(403, "forbidden");
+    return action.startsWith("alert.") ? draftAlert(request, state) : draftRecipient(request, state);
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }
@@ -588,6 +582,13 @@ function view(operation: StoredOperation) {
     }
     if (name === "Chargement par Prometheus" && plan.target === "CertificatExpire") {
       return { name, result: "skipped", detail: "La règle est écrite, Prometheus ne l'a pas encore chargée." };
+    }
+    if (name === "Chargement" && plan.target === "Lenteur API") {
+      return {
+        name,
+        result: "skipped",
+        detail: "Enregistré, pas encore chargé. Nouvel essai toutes les cinq minutes.",
+      };
     }
     if (plan.action === "waf.deploy") return { name, result: "ok", detail: "déploiement mock-1 mis en file" };
     return name === "Message à secops"

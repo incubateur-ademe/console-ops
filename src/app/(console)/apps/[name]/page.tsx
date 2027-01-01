@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { ConformityProblems } from "@/components/conformity-problems";
 import { Guard } from "@/components/guard";
 import { FailureMessage } from "@/components/messages";
@@ -9,8 +10,9 @@ import { Field, Fields, Page } from "@/components/page";
 import { StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getApps } from "@/lib/api";
-import { CONFORMITY, formatDate, PLATFORM, regionLabel, SOURCE } from "@/lib/labels";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getAlerts, getApps } from "@/lib/api";
+import { alertStatus, CONFORMITY, conditionLabel, formatDate, PLATFORM, regionLabel, SOURCE } from "@/lib/labels";
 import { decodeSegment } from "@/lib/segment";
 import { cn } from "@/lib/utils";
 
@@ -106,6 +108,42 @@ async function AppDetails({ name }: { name: string }) {
           </Fields>
         </CardContent>
       </Card>
+      {app.startup && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Alertes</h2>
+            </CardTitle>
+            <CardAction>
+              <Link href="/alerts" className={cn(buttonVariants({ variant: "outline" }))}>
+                Gérer les alertes
+              </Link>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-5 w-48" />}>
+              <AppAlerts app={app.name} startup={app.startup} />
+            </Suspense>
+          </CardContent>
+        </Card>
+      )}
     </Page>
+  );
+}
+
+async function AppAlerts({ app, startup }: { app: string; startup: string }) {
+  const alerts = await getAlerts();
+  if (!alerts.ok) return <FailureMessage failure={alerts} subject="Alertes" />;
+  const items = alerts.data.items.filter((alert) => alert.startup === startup && alert.settings.app === app);
+  if (items.length === 0) return <p className="text-muted-foreground text-sm">Aucune alerte</p>;
+  return (
+    <Fields>
+      {items.map((alert) => (
+        <Field key={alert.id} name={alert.name}>
+          <StatusBadge {...alertStatus(alert)} />
+          <span className="text-muted-foreground block text-xs">{conditionLabel(alert.settings)}</span>
+        </Field>
+      ))}
+    </Fields>
   );
 }

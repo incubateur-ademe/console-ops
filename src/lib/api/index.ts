@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { type ApiResult, callApi, type Relay } from "./client.ts";
 import { isSameOrigin, pickSessionCookie, resolveRequestId } from "./relay.ts";
 import {
+  Alerts,
   Apps,
   Ceilings,
   Credential,
@@ -19,6 +20,7 @@ import {
   Plan,
   type PlanRequest,
   Platforms,
+  Recipients,
   ScalingoApps,
   type ScalingoRegion,
   WafAppCheck,
@@ -60,6 +62,10 @@ export const getPlatforms = cache(async () => callApi(obsUrl(), "/v1/platforms",
 export const getInfraAlerts = cache(async () => callApi(obsUrl(), "/v1/infra-alerts", InfraAlerts, await getRelay()));
 
 export const getCeilings = cache(async () => callApi(obsUrl(), "/v1/ceilings", Ceilings, await getRelay()));
+
+export const getAlerts = cache(async () => callApi(obsUrl(), "/v1/alerts", Alerts, await getRelay()));
+
+export const getRecipients = cache(async () => callApi(obsUrl(), "/v1/recipients", Recipients, await getRelay()));
 
 export const getWafs = cache(async () => callApi(wafUrl(), "/v1/wafs", Wafs, await getRelay()));
 

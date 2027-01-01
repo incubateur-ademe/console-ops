@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AccountMenu, AppSidebar } from "@/components/navigation";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { getMe } from "@/lib/api";
+import { SidebarInset, SidebarMenuBadge, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { getAlerts, getMe } from "@/lib/api";
 import { getDocsGroups } from "@/lib/docs";
 import { ROLE } from "@/lib/labels";
 import { canSeeApps, isSecops } from "@/lib/roles";
@@ -32,7 +32,24 @@ async function CurrentAccountMenu() {
       account={me.ok ? { name: me.data.user, role: ROLE[me.data.role] } : null}
       showPages={me.ok && canSeeApps(me.data)}
       showSecopsPages={me.ok && isSecops(me.data)}
+      alertCount={
+        <Suspense>
+          <FiringAlertCount />
+        </Suspense>
+      }
       docs={getDocsGroups()}
     />
+  );
+}
+
+async function FiringAlertCount() {
+  const alerts = await getAlerts();
+  const count = alerts.ok ? alerts.data.items.filter(({ state }) => state === "firing").length : 0;
+  if (count === 0) return null;
+  return (
+    <SidebarMenuBadge>
+      {count}
+      <span className="sr-only">en cours</span>
+    </SidebarMenuBadge>
   );
 }

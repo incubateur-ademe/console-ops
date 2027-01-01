@@ -58,10 +58,11 @@ type Props = {
   account: { name: string; role: string } | null;
   showPages: boolean;
   showSecopsPages: boolean;
+  alertCount: React.ReactNode;
   docs: DocsGroup[];
 };
 
-export function AccountMenu({ account, showPages, showSecopsPages, docs }: Props) {
+export function AccountMenu({ account, showPages, showSecopsPages, alertCount, docs }: Props) {
   const inDocs = isActive(usePathname(), "/docs");
   return (
     <>
@@ -93,10 +94,16 @@ export function AccountMenu({ account, showPages, showSecopsPages, docs }: Props
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {showPages && ENTRIES.map((entry) => <MenuLink key={entry.href} {...entry} />)}
+                {showPages && (
+                  <>
+                    {ENTRIES.map((entry) => (
+                      <MenuLink key={entry.href} {...entry} />
+                    ))}
+                    <MenuLink href="/alerts" label="Alertes" Icon={Bell} badge={alertCount} />
+                  </>
+                )}
                 {showSecopsPages && (
                   <>
-                    <MenuLink href="/alerts" label="Alertes" Icon={Bell} />
                     <MenuLink href="/platforms" label="Plateformes" Icon={Server} />
                     <MenuLink href="/attribution" label="Attribution" Icon={Link2} />
                   </>
@@ -119,7 +126,9 @@ export function AccountMenu({ account, showPages, showSecopsPages, docs }: Props
   );
 }
 
-function MenuLink({ href, label, Icon }: { href: string; label: string; Icon?: LucideIcon }) {
+type MenuLinkProps = { href: string; label: string; Icon?: LucideIcon; badge?: React.ReactNode };
+
+function MenuLink({ href, label, Icon, badge }: MenuLinkProps) {
   const active = isActive(usePathname(), href);
   const { setOpenMobile } = useSidebar();
   return (
@@ -131,6 +140,7 @@ function MenuLink({ href, label, Icon }: { href: string; label: string; Icon?: L
         {Icon && <Icon />}
         <span>{label}</span>
       </SidebarMenuButton>
+      {badge}
     </SidebarMenuItem>
   );
 }

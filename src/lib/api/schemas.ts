@@ -99,6 +99,43 @@ export const Ceiling = z.object({
 export type Ceiling = z.infer<typeof Ceiling>;
 export const Ceilings = z.object({ tiers: z.array(z.number().int()), items: z.array(Ceiling) });
 
+export const ALERT_TEMPLATES = ["http_5xx_rate", "latency", "app_errors", "log_text", "no_logs"] as const;
+export type AlertTemplate = (typeof ALERT_TEMPLATES)[number];
+
+const alertSettings = {
+  app: z.string(),
+  threshold: z.number().nullable(),
+  text: z.string().optional(),
+  for_minutes: z.number(),
+  recipients: z.array(z.string()),
+};
+
+export const Alert = z.object({
+  id: z.string(),
+  name: z.string(),
+  startup: z.string(),
+  enabled: z.boolean(),
+  state: z.string(),
+  since: date.optional(),
+  value: z.number().optional(),
+  settings: z.object({ ...alertSettings, template: z.string() }),
+});
+export type Alert = z.infer<typeof Alert>;
+export const Alerts = z.object({ items: z.array(Alert) });
+
+export const RECIPIENT_TYPES = ["teams", "mail", "webhook"] as const;
+export type RecipientType = (typeof RECIPIENT_TYPES)[number];
+
+export const Recipient = z.object({
+  name: z.string(),
+  startup: z.string(),
+  type: z.string(),
+  address_set: z.boolean(),
+  used_by: z.array(z.string()),
+});
+export type Recipient = z.infer<typeof Recipient>;
+export const Recipients = z.object({ items: z.array(Recipient) });
+
 export const Credential = z.object({
   fields: z.array(z.object({ name: z.string(), value: z.string(), secret: z.boolean() })).min(1),
 });
@@ -205,6 +242,12 @@ const ceilingRequest = {
   params: z.strictObject({ tier: z.number().int().min(1) }),
 };
 
+const alertTarget = { startup: z.string(), target: target.min(1) };
+const alertRequest = {
+  ...alertTarget,
+  params: z.strictObject({ ...alertSettings, template: z.enum(ALERT_TEMPLATES) }),
+};
+
 export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("source.connect"),
@@ -237,6 +280,18 @@ export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("infra_alert.unmute"), ...infraAlertRequest }),
   z.strictObject({ action: z.literal("ceiling.set"), ...ceilingRequest }),
   z.strictObject({ action: z.literal("ceiling.set_max"), ...ceilingRequest }),
+  z.strictObject({ action: z.literal("alert.create"), ...alertRequest }),
+  z.strictObject({ action: z.literal("alert.update"), ...alertRequest }),
+  z.strictObject({ action: z.literal("alert.disable"), ...alertTarget }),
+  z.strictObject({ action: z.literal("alert.enable"), ...alertTarget }),
+  z.strictObject({ action: z.literal("alert.test"), ...alertTarget }),
+  z.strictObject({ action: z.literal("alert.delete"), ...alertTarget }),
+  z.strictObject({
+    action: z.literal("recipient.create"),
+    ...alertTarget,
+    params: z.strictObject({ type: z.enum(RECIPIENT_TYPES), address: z.string() }),
+  }),
+  z.strictObject({ action: z.literal("recipient.delete"), ...alertTarget }),
 ]);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

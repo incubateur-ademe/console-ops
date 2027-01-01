@@ -11,7 +11,10 @@ type Props = {
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
-  type?: "text" | "number";
+  type?: "text" | "number" | "email" | "url";
+  min?: number;
+  max?: number;
+  step?: number;
   pattern?: string;
   /** Turns the field into a text area of this height. */
   rows?: number;
@@ -21,7 +24,7 @@ type Props = {
 
 export function FormField(props: Props) {
   const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder } = props;
-  const { options, onValueChange, rows, pattern, type = "text", required = true, disabled } = props;
+  const { options, onValueChange, rows, pattern, min, max, step, type = "text", required = true, disabled } = props;
   const id = useId();
   const control = {
     id,
@@ -70,7 +73,9 @@ export function FormField(props: Props) {
         <Input
           {...control}
           type={type}
-          step={type === "number" ? "any" : undefined}
+          min={min}
+          max={max}
+          step={type === "number" ? (step ?? "any") : undefined}
           pattern={pattern}
           placeholder={placeholder}
           maxLength={maxLength}
@@ -85,5 +90,38 @@ export function FormField(props: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+type CheckboxesProps = {
+  name: string;
+  label: string;
+  hint?: string;
+  options: { value: string; label: string; checked: boolean }[];
+};
+
+export function CheckboxesField({ name, label, hint, options }: CheckboxesProps) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-1.5" aria-describedby={hint && `${id}-hint`}>
+      <legend className="mb-1.5 font-medium">{label}</legend>
+      {options.map((option) => (
+        <label key={option.value} className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            name={name}
+            value={option.value}
+            defaultChecked={option.checked}
+            className="accent-primary mt-0.5 size-4 shrink-0"
+          />
+          <span className="min-w-0 wrap-anywhere">{option.label}</span>
+        </label>
+      ))}
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
+    </fieldset>
   );
 }

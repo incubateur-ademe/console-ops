@@ -1,4 +1,14 @@
-import type { App, Ceiling, InfraAlert, LogLineCheck, Me, Platform } from "./api/schemas.ts";
+import type {
+  Alert,
+  AlertTemplate,
+  App,
+  Ceiling,
+  InfraAlert,
+  LogLineCheck,
+  Me,
+  Platform,
+  RecipientType,
+} from "./api/schemas.ts";
 
 export type Tone = "ok" | "warning" | "error" | "neutral";
 export type Status = { label: string; tone: Tone };
@@ -161,6 +171,67 @@ export function ceilingStatus({ current_rate, tier }: Ceiling): Status {
   if (current_rate >= tier) return { label: "Plafond atteint", tone: "error" };
   const percent = `${Math.floor((current_rate / tier) * 100)} % du palier`;
   return { label: percent, tone: current_rate >= tier * 0.8 ? "warning" : "ok" };
+}
+
+export const ALERT_TEMPLATE: Record<AlertTemplate, string> = {
+  http_5xx_rate: "Taux d'erreurs 5xx",
+  latency: "Temps de réponse",
+  app_errors: "Erreurs de l'app",
+  log_text: "Texte dans les logs",
+  no_logs: "Absence de logs",
+};
+
+export const RECIPIENT_TYPE: Record<RecipientType, string> = {
+  teams: "Canal Teams",
+  mail: "Adresse mail",
+  webhook: "Webhook",
+};
+export const recipientTypeLabel = (type: string): string =>
+  new Map<string, string>(Object.entries(RECIPIENT_TYPE)).get(type) ?? "Type inconnu";
+
+const plural = (count: number, noun: string): string => `${formatNumber(count)} ${noun}${count > 1 ? "s" : ""}`;
+
+const minutesLabel = (minutes: number): string =>
+  minutes >= 60 && minutes % 60 === 0 ? plural(minutes / 60, "heure") : plural(minutes, "minute");
+
+export function conditionLabel({ template, threshold, text, for_minutes }: Alert["settings"]): string {
+  const period = minutesLabel(for_minutes);
+  if (template === "no_logs") return `Aucun log pendant ${period}`;
+  if (threshold === null) return "Condition inconnue";
+  switch (template) {
+    case "http_5xx_rate":
+      return `Plus de ${formatNumber(threshold)} % d'erreurs 5xx sur ${period}`;
+    case "latency":
+      return `95e centile au-dessus de ${formatNumber(threshold)} ms sur ${period}`;
+    case "app_errors":
+      return `Au moins ${plural(threshold, "erreur")} de l'app sur ${period}`;
+    case "log_text":
+      return `Au moins ${plural(threshold, "ligne")} contenant «\u00a0${text}\u00a0» sur ${period}`;
+    default:
+      return "Condition inconnue";
+  }
+}
+
+export function measureLabel({ value, settings }: Pick<Alert, "value" | "settings">): string | undefined {
+  if (value === undefined) return;
+  const rounded = Math.round(value * 10) / 10;
+  switch (settings.template) {
+    case "http_5xx_rate":
+      return `${formatNumber(rounded)} %`;
+    case "latency":
+      return `${formatNumber(rounded)} ms`;
+    case "app_errors":
+      return plural(rounded, "erreur");
+    case "log_text":
+      return plural(rounded, "ligne");
+  }
+}
+
+export function alertStatus({ enabled, state }: Pick<Alert, "enabled" | "state">): Status {
+  if (!enabled) return { label: "Coupée", tone: "neutral" };
+  if (state === "ok") return { label: "Normale", tone: "ok" };
+  if (state === "firing") return { label: "Déclenchée", tone: "error" };
+  return { label: "État inconnu", tone: state === "unknown" ? "neutral" : "error" };
 }
 
 const MATCH = new Map<string, Status>([

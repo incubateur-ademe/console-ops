@@ -44,6 +44,20 @@ export function Page({ title, subtitle, parent, actions, children }: Props) {
   );
 }
 
+type SectionProps = { title: string; actions?: React.ReactNode; children: React.ReactNode };
+
+export function Section({ title, actions, children }: SectionProps) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function Fields({ children }: { children: React.ReactNode }) {
   return <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[12rem_1fr]">{children}</dl>;
 }

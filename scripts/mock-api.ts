@@ -1,24 +1,24 @@
 /**
  * Mock API for local development. Startups and apps are made up.
  * The session cookie value picks the role: secops, team, empty, member or none.
- * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms, OUTAGE=ceilings and
- * OUTAGE=infra-alerts mimic a feature not in service yet.
+ * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms, OUTAGE=ceilings,
+ * OUTAGE=infra-alerts and OUTAGE=alerts mimic a feature not in service yet.
  * LATENCY_MS=1500 delays every response by 1.5 seconds.
  * Connecting an app named "unknown…" is refused, and an app name containing "fail" stops the operation.
  */
 import { createServer } from "node:http";
 import { json } from "node:stream/consumers";
+import { mockAlerts, mockRecipients, recipientView } from "./mock-alerts.ts";
+import { invalid, type Reply } from "./mock-replies.ts";
 import {
   checkLogLine,
   checkWafApp,
   createPlan,
   getOperation,
-  invalid,
   type MockCeiling,
   type MockInfraAlert,
   type MockPlatform,
   ownersOf,
-  type Reply,
   revealCredential,
   SCALINGO_APPS,
   startOperation,
@@ -341,6 +341,8 @@ const state = {
   platforms: OUTAGE === "platforms" ? [] : platforms(),
   infraAlerts: infraAlerts(),
   ceilings: ceilings(),
+  alerts: OUTAGE === "alerts" ? [] : mockAlerts(),
+  recipients: OUTAGE === "alerts" ? [] : mockRecipients(),
 };
 
 createServer(async (req, res) => {
@@ -407,6 +409,10 @@ createServer(async (req, res) => {
       return me.role === "secops" ? respond(200, { items: state.infraAlerts }) : fail(403, "forbidden");
     case "/v1/ceilings":
       return respond(200, { tiers: TIERS, items: state.ceilings.filter(visible) });
+    case "/v1/alerts":
+      return respond(200, { items: state.alerts.filter(visible) });
+    case "/v1/recipients":
+      return respond(200, { items: state.recipients.filter(visible).map((r) => recipientView(r, state.alerts)) });
     case "/v1/platforms": {
       if (me.role !== "secops") return fail(403, "forbidden");
       const key = (p: MockPlatform) => `${p.platform}/${p.target}`;

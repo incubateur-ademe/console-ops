@@ -218,7 +218,10 @@ function Review(props: ReviewProps) {
         <h3 className="font-medium">Changements</h3>
         <dl className="divide-y rounded-lg border">
           {plan.changes.map((change) => (
-            <div key={change.label} className="grid gap-1 px-3 py-2 sm:grid-cols-[11rem_1fr]">
+            <div
+              key={[change.label, change.before, change.after].join("|")}
+              className="grid gap-1 px-3 py-2 sm:grid-cols-[11rem_1fr]"
+            >
               <dt className="text-muted-foreground first-letter:uppercase">{change.label}</dt>
               <dd className="min-w-0 wrap-anywhere">
                 {change.before !== null && (

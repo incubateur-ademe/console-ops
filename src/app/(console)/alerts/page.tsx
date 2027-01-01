@@ -6,9 +6,10 @@ import {
   MuteInfraAlertButton,
   UnmuteInfraAlertButton,
 } from "@/components/operations/infra-alert-buttons";
-import { Page } from "@/components/page";
+import { Page, Section } from "@/components/page";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
+import { TeamAlerts } from "@/components/team-alerts";
 import { getInfraAlerts } from "@/lib/api";
 import {
   durationLabel,
@@ -18,27 +19,37 @@ import {
   readableTemplate,
   severityLabel,
 } from "@/lib/labels";
+import { isSecops } from "@/lib/roles";
 
-const TITLE = "Alertes d'infrastructure";
+const TITLE = "Alertes";
 
 export const metadata: Metadata = { title: TITLE };
 
 export default function AlertsPage() {
-  return <Guard title={TITLE}>{() => <InfraAlerts />}</Guard>;
+  return (
+    <Guard title={TITLE}>
+      {(me) => (
+        <Page title={TITLE}>
+          <TeamAlerts me={me} />
+          {isSecops(me) && <InfraAlerts />}
+        </Page>
+      )}
+    </Guard>
+  );
 }
 
 async function InfraAlerts() {
   const alerts = await getInfraAlerts();
   if (!alerts.ok) {
     return (
-      <Page title={TITLE}>
-        <FailureMessage failure={alerts} subject={TITLE} />
-      </Page>
+      <Section title="Infrastructure">
+        <FailureMessage failure={alerts} subject="Alertes d'infrastructure" />
+      </Section>
     );
   }
   const { items } = alerts.data;
   return (
-    <Page title={TITLE}>
+    <Section title="Infrastructure">
       {items.length === 0 ? (
         <EmptyMessage title="Aucune alerte">Vérifiez les règles chargées par la supervision.</EmptyMessage>
       ) : (
@@ -86,6 +97,6 @@ async function InfraAlerts() {
           })}
         </ResponsiveTable>
       )}
-    </Page>
+    </Section>
   );
 }
