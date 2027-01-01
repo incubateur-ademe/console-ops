@@ -121,45 +121,93 @@ const removed = (label: string, before: string): Change => ({ label, before, aft
 const HOUR_MS = 60 * 60 * 1000;
 const SETTING_LABELS: Record<keyof InfraAlertSettings, string> = {
   threshold: "Seuil",
-  for: "Durée",
-  severity: "Gravité",
-  message: "Message",
-  runbook: "Marche à suivre",
   query: "Requête",
+  for: "Durée",
+  severity: "Sévérité",
+  message: "Message",
+  runbook: "Procédure",
 };
+const COMPARISON = /(?<=[^<>=!](?:<=|>=|<|>)\s*)-?[0-9.]+(?=\s*$)/;
+const UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3_600, d: 86_400 };
+const seconds = (duration: string) => Number.parseInt(duration, 10) * (UNIT_SECONDS[duration.slice(-1)] ?? 0);
+
+function thresholdOf(query: string): number | null {
+  const found = /\b(and|or|unless)\b/.test(query) ? null : query.match(COMPARISON);
+  return found ? Number(found[0]) : null;
+}
+
+function draftInfraAlertUpdate(alert: MockInfraAlert, params: InfraAlertSettings): Draft | Reply {
+  for (const [key, max] of [
+    ["message", 1_024],
+    ["runbook", 4_096],
+    ["query", 4_096],
+  ] as const) {
+    if (!params[key].trim()) return invalid(`params.${key}`, `Ce champ est obligatoire, ${max} caractères au plus.`);
+  }
+  if (process.env.OUTAGE === "infra-alerts") {
+    return problem(503, "upstream_unavailable", {
+      detail: "La modification des alertes n'est pas encore en service.",
+    });
+  }
+  if (params.query.includes("(((")) {
+    return invalid("params.query", "Prometheus refuse la requête : parenthèse non fermée");
+  }
+  if (params.message.includes("{{{")) return invalid("params", "promtool refuse la règle : gabarit incorrect");
+
+  const { settings } = alert;
+  const want = { ...params, for: seconds(params.for) === seconds(settings.for) ? settings.for : params.for };
+  const [before, now] = [thresholdOf(settings.query), thresholdOf(want.query)];
+  if (params.threshold !== null && params.threshold !== now) {
+    if (now === null) {
+      return invalid("params.threshold", "Cette requête n'a pas de seuil unique. Modifiez la requête.");
+    }
+    if (params.threshold !== before) {
+      if (before !== now) {
+        return invalid("params.threshold", "Le seuil et la requête donnent deux valeurs différentes.");
+      }
+      want.query = want.query.replace(COMPARISON, String(params.threshold));
+    }
+  }
+  want.threshold = thresholdOf(want.query);
+
+  const hasNewThreshold = before !== null && want.threshold !== null && before !== want.threshold;
+  const expected = hasNewThreshold ? settings.query.replace(COMPARISON, String(want.threshold)) : settings.query;
+  const changed = (Object.keys(SETTING_LABELS) as (keyof InfraAlertSettings)[]).filter((key) => {
+    if (key === "threshold") return hasNewThreshold;
+    return want[key] !== (key === "query" ? expected : settings[key]);
+  });
+  if (changed.length === 0) return problem(409, "no_change", { detail: "L'alerte a déjà ces réglages." });
+  return {
+    changes: changed.map((key) => ({
+      label: SETTING_LABELS[key],
+      before: String(settings[key]),
+      after: String(want[key]),
+    })),
+    notes:
+      alert.state === "firing"
+        ? ["Séries qui déclencheraient l'alerte maintenant : 2.", '{vm="vm-demo-1"}', '{vm="vm-demo-2"}']
+        : ["Aucune série ne déclencherait l'alerte maintenant."],
+    confirmation: null,
+    steps: ["Commit", "Fichier de règles", "Chargement par Prometheus"],
+    apply: () => {
+      alert.settings = want;
+      alert.state = "unknown";
+      delete alert.since;
+    },
+  };
+}
 
 function draftInfraAlert({ action, target, params = {} }: Request, state: State): Draft | Reply {
   const alert = state.infraAlerts.find((a) => a.name === target);
   if (!alert) return problem(404, "not_found", { detail: "Aucune alerte ne porte ce nom." });
   if (!alert.editable) return invalid("target", "Cette alerte ne se modifie pas.");
-  const plan = { notes: [] as string[], confirmation: null, steps: ["Écriture de la règle", "Prise en compte"] };
+  if (action === "infra_alert.update") return draftInfraAlertUpdate(alert, params as InfraAlertSettings);
 
-  if (action === "infra_alert.update") {
-    const next = params as InfraAlertSettings;
-    if (next.query.includes("(((")) return invalid("query", "La requête est incorrecte.");
-    const keys = (Object.keys(SETTING_LABELS) as (keyof InfraAlertSettings)[]).filter(
-      (key) => next[key] !== alert.settings[key],
-    );
-    if (keys.length === 0) return problem(409, "no_change");
-    return {
-      ...plan,
-      changes: keys.map((key) => ({
-        label: SETTING_LABELS[key],
-        before: String(alert.settings[key]),
-        after: String(next[key]),
-      })),
-      notes: ["Une série déclencherait l'alerte : vm-demo-1."],
-      apply: () => {
-        alert.settings = next;
-      },
-    };
-  }
-  const steps = ["Silence dans Alertmanager"];
+  const plan = { notes: [] as string[], confirmation: null, steps: ["Silence dans Alertmanager"] };
   if (action === "infra_alert.mute") {
     const until = new Date(Date.now() + (params.hours ?? 1) * HOUR_MS).toISOString();
     return {
       ...plan,
-      steps,
       changes: [added("Coupure", `${params.hours} h`)],
       notes: alert.muted_until
         ? ["Cette alerte est déjà coupée. La nouvelle durée part de maintenant et remplace l'ancienne."]
@@ -173,7 +221,6 @@ function draftInfraAlert({ action, target, params = {} }: Request, state: State)
   if (!alert.muted_until) return problem(409, "no_change", { detail: "Cette alerte n'est pas coupée." });
   return {
     ...plan,
-    steps,
     changes: [removed("Coupure", "en cours")],
     apply: () => {
       alert.muted_until = null;
@@ -538,6 +585,9 @@ function view(operation: StoredOperation) {
         result: "skipped",
         detail: "Le palier est enregistré mais pas encore appliqué. Nouvel essai automatique toutes les cinq minutes.",
       };
+    }
+    if (name === "Chargement par Prometheus" && plan.target === "CertificatExpire") {
+      return { name, result: "skipped", detail: "La règle est écrite, Prometheus ne l'a pas encore chargée." };
     }
     if (plan.action === "waf.deploy") return { name, result: "ok", detail: "déploiement mock-1 mis en file" };
     return name === "Message à secops"

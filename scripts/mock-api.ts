@@ -1,8 +1,8 @@
 /**
  * Mock API for local development. Startups and apps are made up.
  * The session cookie value picks the role: secops, team, empty, member or none.
- * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms and OUTAGE=ceilings mimic
- * a feature not in service yet.
+ * OUTAGE=obs or OUTAGE=waf cuts the routes of that API. OUTAGE=platforms, OUTAGE=ceilings and
+ * OUTAGE=infra-alerts mimic a feature not in service yet.
  * LATENCY_MS=1500 delays every response by 1.5 seconds.
  * Connecting an app named "unknown…" is refused, and an app name containing "fail" stops the operation.
  */

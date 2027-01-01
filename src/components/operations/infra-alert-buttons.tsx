@@ -52,7 +52,7 @@ export function UnmuteInfraAlertButton({ name }: { name: string }) {
 
 export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
   const { settings } = alert;
-  const severities = [...new Set([...SEVERITIES, settings.severity])];
+  const hasThreshold = settings.threshold !== null;
   return (
     <OperationDialog
       trigger="Modifier"
@@ -69,7 +69,7 @@ export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
             startup: null,
             target: alert.name,
             params: {
-              threshold: settings.threshold === null ? null : Number(text("threshold")),
+              threshold: text("threshold") === "" ? null : Number(text("threshold")),
               for: text("for").trim(),
               severity: text("severity"),
               message: text("message"),
@@ -80,16 +80,20 @@ export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
         },
         fields: (invalid) => (
           <>
-            {settings.threshold !== null && (
-              <FormField
-                name="threshold"
-                label="Seuil"
-                type="number"
-                hint="Utilisez $seuil dans la requête pour le reprendre."
-                defaultValue={String(settings.threshold)}
-                invalid={isInvalid(invalid, "threshold")}
-              />
-            )}
+            <FormField
+              name="threshold"
+              label="Seuil"
+              type="number"
+              hint={
+                hasThreshold
+                  ? "Changez-le ici ou dans la requête. Videz ce champ si la requête n'a plus de seuil unique."
+                  : "Changez-le dans la requête."
+              }
+              required={false}
+              disabled={!hasThreshold}
+              defaultValue={settings.threshold?.toString()}
+              invalid={isInvalid(invalid, "threshold")}
+            />
             <FormField
               name="for"
               label="Durée avant déclenchement"
@@ -101,8 +105,9 @@ export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
             <FormField
               name="severity"
               label="Gravité"
-              options={severities.map((value) => ({ value, label: severityLabel(value) }))}
-              defaultValue={settings.severity}
+              options={SEVERITIES.map((value) => ({ value, label: severityLabel(value) }))}
+              placeholder="Choisissez une gravité"
+              defaultValue={SEVERITIES.find((value) => value === settings.severity)}
               invalid={isInvalid(invalid, "severity")}
             />
             <FormField
@@ -118,7 +123,6 @@ export function EditInfraAlertButton({ alert }: { alert: InfraAlert }) {
               label="Marche à suivre"
               rows={4}
               maxLength={4096}
-              required={false}
               defaultValue={settings.runbook}
               invalid={isInvalid(invalid, "runbook")}
             />

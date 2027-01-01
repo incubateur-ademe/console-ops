@@ -10,6 +10,7 @@ type Props = {
   maxLength?: number;
   placeholder?: string;
   required?: boolean;
+  disabled?: boolean;
   type?: "text" | "number";
   pattern?: string;
   /** Turns the field into a text area of this height. */
@@ -20,13 +21,14 @@ type Props = {
 
 export function FormField(props: Props) {
   const { name, label, hint, invalid, defaultValue, maxLength = 128, placeholder } = props;
-  const { options, onValueChange, rows, pattern, type = "text", required = true } = props;
+  const { options, onValueChange, rows, pattern, type = "text", required = true, disabled } = props;
   const id = useId();
   const control = {
     id,
     name,
     defaultValue: defaultValue ?? (placeholder && options ? "" : undefined),
     required,
+    disabled,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       onValueChange?.(event.target.value),
     "aria-describedby": hint && `${id}-hint`,
