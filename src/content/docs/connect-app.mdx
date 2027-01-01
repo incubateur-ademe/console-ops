@@ -1,0 +1,34 @@
+---
+title: Brancher une app
+---
+
+## App Scalingo
+
+1. Ouvrez la page [Apps](/apps) et choisissez « Brancher une app ».
+2. Choisissez la région, puis l'app.
+3. Vérifiez les changements affichés et confirmez.
+4. Ouvrez l'app dans la liste. Elle passe à « Branchée » dès la réception d'une ligne.
+5. Mettez vos logs au [format attendu](/docs/log-format).
+
+Si votre app manque dans la liste, contactez secops.
+
+## Autre plateforme
+
+Faites une demande à secops.
+
+Côté secops, le branchement se fait depuis la page Plateformes.
+
+## État d'une app
+
+| État | À faire |
+| --- | --- |
+| Branchée | Rien |
+| En attente | Ouvrez l'app dans un navigateur pour produire des logs |
+| Non branchée | Ouvrez l'app dans la liste et choisissez « Brancher » |
+
+## Débrancher une app
+
+1. Coupez ses alertes « Absence de logs » sur la page [Alertes](/alerts).
+2. Ouvrez l'app dans la liste et choisissez « Débrancher ».
+
+Ses autres alertes ne se déclenchent plus.

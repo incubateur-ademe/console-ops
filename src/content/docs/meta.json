@@ -1,4 +1,15 @@
 {
   "title": "Documentation",
-  "pages": ["---Démarrer---", "access", "---Logs---", "log-format", "---Surveillance---", "waf"]
+  "pages": [
+    "---Démarrer---",
+    "access",
+    "connect-app",
+    "---Logs---",
+    "log-format",
+    "ceilings",
+    "---Surveillance---",
+    "alerts",
+    "webhook",
+    "waf"
+  ]
 }

@@ -1,0 +1,51 @@
+---
+title: Alertes
+---
+
+## Créer une alerte
+
+1. Ouvrez la page [Alertes](/alerts) et choisissez « Ajouter un destinataire ».
+2. Choisissez « Créer une alerte », puis l'app et le modèle.
+3. Réglez le seuil, la période et les destinataires.
+4. Vérifiez les changements affichés et confirmez.
+5. Choisissez « Tester » et contrôlez la réception du message.
+
+Une startup peut avoir 20 alertes et 20 destinataires.
+
+## Modèles
+
+| Modèle | Déclenchement sur la période |
+| --- | --- |
+| Taux d'erreurs 5xx | Le taux dépasse le seuil, avec au moins 10 requêtes |
+| Temps de réponse | Le temps que 95 % des requêtes ne dépassent pas est supérieur au seuil |
+| Erreurs de l'app | Le nombre de logs d'erreur atteint le seuil |
+| Texte dans les logs | Le nombre de lignes contenant le texte atteint le seuil |
+| Absence de logs | Aucune ligne reçue |
+
+La période va de 1 à 1 440 minutes. L'alerte est vérifiée chaque minute, ou toutes les 5 minutes si la période dépasse 1 heure.
+
+## Destinataires
+
+| Type | Adresse à saisir |
+| --- | --- |
+| Canal Teams | L'URL du workflow créé dans le canal |
+| Adresse mail | Une seule adresse |
+| Webhook | Une URL publique en `https` |
+
+Une adresse enregistrée n'est plus affichée. Pour la remplacer, choisissez « Changer l'adresse ».
+
+Un message part au déclenchement, puis toutes les 24 heures tant que l'alerte dure, et un dernier à la fin. Pour traiter ces messages dans un outil, suivez le [format du webhook](/docs/webhook).
+
+## Notifications du navigateur
+
+1. Sur la page [Alertes](/alerts), choisissez « Activer sur ce navigateur ».
+2. Nommez le navigateur et confirmez.
+3. Autorisez les notifications quand le navigateur le demande.
+
+Recommencez sur chaque navigateur. Sur iPhone et iPad, ajoutez d'abord la console à l'écran d'accueil, puis ouvrez-la depuis son icône.
+
+Le bouton « Tester » n'envoie rien aux navigateurs.
+
+## Suspendre une alerte
+
+Choisissez « Couper ». Pour la remettre en service, choisissez « Réactiver ».

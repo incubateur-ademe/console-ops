@@ -1,0 +1,27 @@
+---
+title: Plafonds
+---
+
+Le palier limite le nombre de lignes de logs reçues par minute, toutes les apps de la startup réunies. Les lignes au-delà du palier sont perdues.
+
+## Lire l'état
+
+| État | À faire |
+| --- | --- |
+| Moins de 80 % du palier | Rien |
+| De 80 à 99 % du palier | Réduisez les logs ou changez le palier |
+| Plafond atteint | Changez le palier, puis réduisez les logs |
+| Débit inconnu | Réessayez plus tard, puis contactez secops |
+
+## Changer le palier
+
+1. Ouvrez la page [Plafonds](/ceilings) et choisissez « Changer le palier ».
+2. Choisissez un palier, jusqu'au palier maximal de votre startup.
+3. Vérifiez les changements affichés et confirmez.
+
+Pour dépasser le palier maximal, faites une demande à secops.
+
+## Réduire les logs
+
+1. Passez le niveau de logs de l'app à `info` en production.
+2. Retirez les lignes répétées à chaque requête.

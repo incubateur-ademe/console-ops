@@ -1,0 +1,44 @@
+---
+title: Format du webhook
+---
+
+Chaque message est une requête `POST` avec un corps JSON.
+
+```json
+{
+  "version": "1",
+  "status": "firing",
+  "startup": "potager",
+  "app": "potager-api",
+  "alert": "Erreurs serveur",
+  "condition": "Plus de 5 % de réponses 5xx sur 10 min",
+  "value": "12.4",
+  "started_at": "2026-03-14T09:26:00Z",
+  "ended_at": "",
+  "url": "https://console.example.org/apps/potager-api"
+}
+```
+
+## Champs
+
+Toutes les valeurs sont des chaînes de caractères.
+
+| Champ | Contenu |
+| --- | --- |
+| `version` | `1` |
+| `status` | `firing` au déclenchement, `resolved` à la fin, `test` pour un essai |
+| `startup`, `app`, `alert` | Noms de la startup, de l'app et de l'alerte |
+| `condition` | Condition de l'alerte, en toutes lettres |
+| `value` | Mesure, avec un point décimal. Vide pour un essai |
+| `started_at` | Date de déclenchement, en UTC |
+| `ended_at` | Date de fin, en UTC. Vide tant que l'alerte dure |
+| `url` | Page de l'app dans la console |
+
+## Recevoir les messages
+
+1. Exposez une URL publique en `https`, sur le port 443 et sans redirection.
+2. Ajoutez un jeton à l'URL, par exemple `?token=…`, et refusez les requêtes sans ce jeton.
+3. Répondez par un code `2xx` en moins de 10 secondes.
+4. Ignorez les messages déjà traités, à partir de `startup`, `alert`, `status` et `started_at`.
+
+Les messages ne sont pas signés.
