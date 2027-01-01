@@ -6,6 +6,9 @@ function readMessage(data) {
   }
 }
 
+// Without this, an open tab keeps the previous version in charge of the notifications.
+self.addEventListener("install", () => self.skipWaiting());
+
 self.addEventListener("push", (event) => {
   const { title, body, tag, state } = readMessage(event.data);
   event.waitUntil(
