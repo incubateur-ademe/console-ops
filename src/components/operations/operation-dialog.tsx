@@ -73,7 +73,8 @@ type State =
   | { step: "review"; api: WriteApi; plan: Plan; pending: boolean; failure?: ApiFailure }
   | { step: "follow"; api: WriteApi; operationId: string };
 
-const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "not_found"]);
+const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "object_changed", "not_found"]);
+const FINAL_REFUSAL = new Set(["no_change", "object_changed", "invalid_params"]);
 
 type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome" | "successNote" | "unavailable"> & {
   destructive: boolean;
@@ -172,7 +173,7 @@ function OperationFlow(props: FlowProps) {
             <PrepareFailure failure={failure} unavailable={unavailable} />
             <Footer>
               <DialogClose render={<Button variant="outline" />}>Fermer</DialogClose>
-              {failure.code !== "no_change" && <Button onClick={prepareAgain}>Réessayer</Button>}
+              {!FINAL_REFUSAL.has(failure.code) && <Button onClick={prepareAgain}>Réessayer</Button>}
             </Footer>
           </>
         )}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type AlertParams, draftAlert, draftRecipient, type MockAlert, type MockRecipient } from "./mock-alerts.ts";
 import { draftPush, type MockPush, type PushParams } from "./mock-push.ts";
 import { added, type Change, type Draft, invalid, type Json, problem, type Reply, removed } from "./mock-replies.ts";
+import { draftRollback, type MockHistoryEntry } from "./mock-rollback.ts";
 
 type Account = { user: string; role: string; startups: string[] };
 type MockApp = { name: string; startup: string | null; platform: string; region?: string; source: Json };
@@ -34,6 +35,7 @@ export type MockInfraAlert = {
 };
 export type MockCeiling = { startup: string; tier: number; max_tier: number; current_rate: number | null };
 type State = {
+  history: MockHistoryEntry[];
   wafs: MockWaf[];
   apps: MockApp[];
   names: MockName[];
@@ -288,6 +290,9 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action.startsWith("push.")) {
     const isAllowed = me.role === "secops" || (startup !== null && me.startups.includes(startup));
     return isAllowed ? draftPush(request, me.user, state.pushSubscriptions) : problem(403, "forbidden");
+  } else if (action === "config.rollback") {
+    if (me.role !== "secops") return problem(403, "forbidden");
+    return draftRollback(target, me.user, state);
   } else if (action === "alias.set" || action === "alias.delete") {
     if (me.role !== "secops") return problem(403, "forbidden");
   }

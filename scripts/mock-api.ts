@@ -11,6 +11,7 @@ import { json } from "node:stream/consumers";
 import { mockAlerts, mockRecipients, recipientView } from "./mock-alerts.ts";
 import { mockPushSubscriptions, PUSH_OUT_OF_SERVICE, PUSH_PUBLIC_KEY, pushView } from "./mock-push.ts";
 import { invalid, problem, type Reply } from "./mock-replies.ts";
+import type { MockHistoryEntry } from "./mock-rollback.ts";
 import {
   checkLogLine,
   checkWafApp,
@@ -161,7 +162,7 @@ const events = (secops: boolean, page: number) =>
     ],
   }));
 
-const history = () => [
+const history = (): MockHistoryEntry[] => [
   {
     timestamp: minutesAgo(35),
     source: "obs-console",
@@ -170,6 +171,84 @@ const history = () => [
     startup: "potager",
     target: "potager-api",
     result: "success",
+    revertible: false,
+  },
+  {
+    timestamp: minutesAgo(50),
+    source: "obs-console",
+    actor: "sacha",
+    action: "ceiling.set",
+    startup: "potager",
+    target: "potager",
+    result: "success",
+    commit: "a".repeat(40),
+    revertible: true,
+  },
+  {
+    timestamp: minutesAgo(70),
+    source: "obs-console",
+    actor: "camille",
+    action: "alias.set",
+    startup: null,
+    target: "jardins",
+    result: "success",
+    commit: "c".repeat(40),
+    revertible: true,
+  },
+  {
+    timestamp: minutesAgo(95),
+    source: "obs-console",
+    actor: "sacha",
+    action: "recipient.delete",
+    startup: "potager",
+    target: "Produit",
+    result: "success",
+    commit: "d".repeat(40),
+    revertible: true,
+  },
+  {
+    timestamp: minutesAgo(120),
+    source: "obs-console",
+    actor: "sacha",
+    action: "alert.delete",
+    startup: "potager",
+    target: "Latence recherche",
+    result: "success",
+    commit: "e".repeat(40),
+    revertible: true,
+  },
+  {
+    timestamp: minutesAgo(130),
+    source: "obs-console",
+    actor: "camille",
+    action: "platform.connect",
+    startup: "potager",
+    target: "serre",
+    result: "success",
+    commit: "f".repeat(40),
+    revertible: false,
+  },
+  {
+    timestamp: minutesAgo(150),
+    source: "obs-console",
+    actor: "camille",
+    action: "ceiling.set",
+    startup: "potager",
+    target: "potager",
+    result: "success",
+    commit: "b".repeat(40),
+    revertible: true,
+  },
+  {
+    timestamp: minutesAgo(180),
+    source: "obs-console",
+    actor: "camille",
+    action: "ceiling.set",
+    startup: "potager",
+    target: "potager",
+    result: "success",
+    commit: "9".repeat(40),
+    revertible: true,
   },
   {
     timestamp: minutesAgo(190),
@@ -180,6 +259,7 @@ const history = () => [
     target: "waf-potager-api",
     result: "failure",
     details: "La VM n'a pas répondu dans le délai.",
+    revertible: false,
   },
   {
     timestamp: minutesAgo(1500),
@@ -190,6 +270,7 @@ const history = () => [
     target: "boussole",
     result: "denied",
     error_code: "forbidden",
+    revertible: false,
   },
   {
     timestamp: minutesAgo(4000),
@@ -199,6 +280,7 @@ const history = () => [
     startup: null,
     target: "",
     result: "interrupted",
+    revertible: false,
   },
   {
     timestamp: minutesAgo(5000),
@@ -208,6 +290,7 @@ const history = () => [
     startup: "potager",
     target: "waf-potager-api",
     result: "success",
+    revertible: false,
   },
 ];
 
@@ -336,6 +419,7 @@ const ceilings = (): MockCeiling[] =>
   OUTAGE === "ceilings" ? allCeilings().map((c) => ({ ...c, current_rate: null })) : allCeilings();
 
 const state = {
+  history: history(),
   wafs: wafs(),
   apps: apps(),
   names: names(),
@@ -429,7 +513,7 @@ createServer(async (req, res) => {
     case "/v1/history": {
       const isLastPage = url.searchParams.has("cursor");
       return respond(200, {
-        items: history().filter((entry) => visible(entry) && (entry.source === "waf-ops") === isLastPage),
+        items: state.history.filter((entry) => visible(entry) && (entry.source === "waf-ops") === isLastPage),
         next_cursor: isLastPage ? null : "next",
       });
     }

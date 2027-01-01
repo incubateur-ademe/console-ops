@@ -228,6 +228,8 @@ export const HistoryEntry = z.object({
   target: z.string(),
   result: z.string(),
   details: z.string().optional(),
+  commit: z.string().optional(),
+  revertible: z.boolean().default(false),
 });
 export const History = z.object({
   items: z.array(HistoryEntry),
@@ -276,6 +278,7 @@ export const PlanRequest = z.discriminatedUnion("action", [
     params: z.strictObject({ startups: z.array(z.string()) }),
   }),
   z.strictObject({ action: z.literal("alias.delete"), startup: z.null(), target }),
+  z.strictObject({ action: z.literal("config.rollback"), startup: z.null(), target }),
   z.strictObject({ action: z.literal("platform.connect"), ...platformRequest }),
   z.strictObject({ action: z.literal("platform.disconnect"), ...platformRequest }),
   z.strictObject({ action: z.literal("waf.provision"), ...wafRequest, params: z.strictObject({ vm }) }),

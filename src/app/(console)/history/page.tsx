@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Guard } from "@/components/guard";
 import { Loading } from "@/components/loading";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
+import { RollbackButton } from "@/components/operations/rollback-button";
 import { Page } from "@/components/page";
 import { Pager } from "@/components/pager";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
@@ -33,15 +34,25 @@ async function Entries({ me, cursor }: { me: Me; cursor?: string }) {
   if (!history.ok) return <FailureMessage failure={history} subject="Historique" />;
   const { items, next_cursor } = history.data;
   const showStartup = me.role === "secops" || me.startups.length > 1;
+  const showRollback = me.role === "secops" && items.some((entry) => entry.revertible && entry.commit);
 
   return (
     <>
       {items.length === 0 ? (
         <EmptyMessage title={cursor || next_cursor ? "Aucune action sur cette page" : "Aucune action"} />
       ) : (
-        <ResponsiveTable columns={["Date", "Auteur", ...(showStartup ? ["Startup"] : []), "Action", "Résultat"]}>
+        <ResponsiveTable
+          columns={[
+            "Date",
+            "Auteur",
+            ...(showStartup ? ["Startup"] : []),
+            "Action",
+            "Résultat",
+            ...(showRollback ? ["Retour arrière"] : []),
+          ]}
+        >
           {items.map((entry, i) => (
-            <ResponsiveRow key={i} className="align-top">
+            <ResponsiveRow key={entry.revertible && entry.commit ? entry.commit : i} className="align-top">
               <ResponsiveCell label="Date" className="min-w-32 whitespace-normal">
                 {formatDate(entry.timestamp)}
               </ResponsiveCell>
@@ -55,6 +66,14 @@ async function Entries({ me, cursor }: { me: Me; cursor?: string }) {
               <ResponsiveCell label="Résultat">
                 <StatusBadge {...resultStatus(entry.result)} />
               </ResponsiveCell>
+              {showRollback &&
+                (entry.revertible && entry.commit ? (
+                  <ResponsiveCell label="Retour arrière">
+                    <RollbackButton commit={entry.commit} action={actionLabel(entry.action)} />
+                  </ResponsiveCell>
+                ) : (
+                  <ResponsiveCell className="max-md:hidden">{null}</ResponsiveCell>
+                ))}
             </ResponsiveRow>
           ))}
         </ResponsiveTable>

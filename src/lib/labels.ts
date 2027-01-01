@@ -296,6 +296,8 @@ export function writeFailureMessage(code: string): { title: string; hint: string
       return { title: "Élément introuvable", hint: "Vérifiez le nom." };
     case "no_change":
       return { title: "Aucun changement à faire", hint: "Fermez cette fenêtre." };
+    case "object_changed":
+      return { title: "Réglage modifié entre-temps", hint: "Ouvrez sa page pour le modifier." };
     case "plan_changed":
       return { title: "Situation modifiée depuis la vérification", hint: "Relancez la vérification." };
     case "plan_expired":
