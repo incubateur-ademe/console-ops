@@ -257,7 +257,7 @@ const infraAlerts = (): MockInfraAlert[] => [
       threshold: 0.15,
       for: "10m",
       severity: "critical",
-      message: "Il reste moins de 15 % d'espace sur un disque.",
+      message: "Disque de {{ $labels.vm }} plein à {{ $value | humanizePercentage }}",
       runbook: "Supprimer les fichiers temporaires.\nAgrandir le volume si besoin.",
       query: "disk_free_ratio < 0.15",
     },

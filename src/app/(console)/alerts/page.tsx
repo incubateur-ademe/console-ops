@@ -6,7 +6,14 @@ import { Page } from "@/components/page";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
 import { getInfraAlerts } from "@/lib/api";
-import { durationLabel, formatDate, formatNumber, infraAlertStatus, severityLabel } from "@/lib/labels";
+import {
+  durationLabel,
+  formatDate,
+  formatNumber,
+  infraAlertStatus,
+  readableTemplate,
+  severityLabel,
+} from "@/lib/labels";
 
 const TITLE = "Alertes d'infrastructure";
 
@@ -38,7 +45,7 @@ async function InfraAlerts() {
               <ResponsiveRow key={`${alert.name} ${settings.query}`}>
                 <ResponsiveCell className="md:min-w-48 md:whitespace-normal">
                   <span className="font-medium wrap-anywhere">{alert.name}</span>
-                  <span className="text-muted-foreground block text-xs">{settings.message}</span>
+                  <span className="text-muted-foreground block text-xs">{readableTemplate(settings.message)}</span>
                 </ResponsiveCell>
                 <ResponsiveCell label="Gravité">{severityLabel(settings.severity)}</ResponsiveCell>
                 <ResponsiveCell label="Seuil" className="md:whitespace-normal">

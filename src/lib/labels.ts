@@ -116,6 +116,26 @@ const SEVERITY = new Map([
 
 export const severityLabel = (severity: string): string => SEVERITY.get(severity) ?? (severity || "Inconnue");
 
+const TEMPLATE_LABEL = new Map([
+  ["app", "app"],
+  ["component_id", "composant"],
+  ["component_kind", "type de composant"],
+  ["error_type", "type d'erreur"],
+  ["instance", "instance"],
+  ["integration", "canal"],
+  ["job", "service"],
+  ["reason", "motif"],
+  ["upstream", "adresse"],
+  ["username", "compte"],
+  ["vm", "VM"],
+]);
+
+/** Prometheus fills these templates only when it sends the alert, so a rule carries them unresolved. */
+export const readableTemplate = (message: string): string =>
+  message
+    .replace(/\{\{\s*\$labels\.(\w+)[^{}]*\}\}/g, (_, label: string) => `[${TEMPLATE_LABEL.get(label) ?? label}]`)
+    .replace(/\{\{\s*\$value\b[^{}]*\}\}/g, "[valeur]");
+
 const DURATION_UNIT = new Map([
   ["s", "seconde"],
   ["m", "minute"],
@@ -126,6 +146,7 @@ const DURATION_UNIT = new Map([
 export function durationLabel(duration: string): string {
   const [, count, unit] = /^(\d+)([smhd])$/.exec(duration) ?? [];
   if (!count || !unit) return duration;
+  if (Number(count) === 0) return "Immédiate";
   return `${count} ${DURATION_UNIT.get(unit)}${Number(count) > 1 ? "s" : ""}`;
 }
 
