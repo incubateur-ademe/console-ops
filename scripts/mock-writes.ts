@@ -123,9 +123,9 @@ const SETTING_LABELS: Record<keyof InfraAlertSettings, string> = {
   threshold: "Seuil",
   query: "Requête",
   for: "Durée",
-  severity: "Sévérité",
+  severity: "Gravité",
   message: "Message",
-  runbook: "Procédure",
+  runbook: "Marche à suivre",
 };
 const COMPARISON = /(?<=[^<>=!](?:<=|>=|<|>)\s*)-?[0-9.]+(?=\s*$)/;
 const UNIT_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3_600, d: 86_400 };
