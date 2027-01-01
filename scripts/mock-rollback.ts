@@ -97,7 +97,7 @@ export function draftRollback(commit: string, actor: string, state: State): Draf
   if (error) return problem(422, "invalid_params", { detail: error });
   if (read(state) === before) return problem(409, "no_change");
   if (read(state) !== after) {
-    return problem(409, "object_changed", { detail: `Ce réglage a été modifié depuis : ${label}.` });
+    return problem(409, "object_changed", { detail: `${label} a changé depuis.` });
   }
   return {
     changes: [{ label, before: after, after: before }],

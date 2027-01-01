@@ -342,6 +342,7 @@ export function WriteFailure({ failure, hint }: { failure: ApiFailure; hint?: st
         ) : (
           <p>{hint ?? failure.detail ?? message.hint}</p>
         )}
+        {failure.code === "object_changed" && failure.detail && <p>{message.hint}</p>}
         <p className="text-xs break-all">Identifiant : {failure.requestId}</p>
       </AlertDescription>
     </Alert>
