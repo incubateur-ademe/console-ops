@@ -39,6 +39,8 @@ Toutes les valeurs sont des chaînes de caractères.
 1. Exposez une URL publique en `https`, sur le port 443 et sans redirection.
 2. Ajoutez un jeton à l'URL, par exemple `?token=…`, et refusez les requêtes sans ce jeton.
 3. Répondez par un code `2xx` en moins de 10 secondes.
-4. Ignorez les messages déjà traités, à partir de `startup`, `alert`, `status` et `started_at`.
+4. Prévoyez un rappel toutes les 24 heures tant que l'alerte dure.
+
+Un rappel reprend les mêmes `startup`, `alert`, `status` et `started_at` que le premier message. Pour ne traiter que le déclenchement et la fin, ignorez les messages dont ces quatre valeurs sont déjà connues.
 
 Les messages ne sont pas signés.
