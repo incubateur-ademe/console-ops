@@ -347,6 +347,10 @@ export const WafAppRequest = z.strictObject({
   repo: z.string().max(256),
   branch: z.string().max(256),
   hosts: z.array(z.string().max(253)).min(1).max(50),
+  canonical: z.string().max(253).optional(),
+  edge: z.enum(["cloudflare", "proxy"]).optional(),
+  edge_zones: z.array(z.string().max(253)).max(50).optional(),
+  host_header: z.enum(["visitor", "upstream"]).optional(),
 });
 export type WafAppRequest = z.infer<typeof WafAppRequest>;
 
@@ -354,6 +358,13 @@ export const WafAppCheck = z.object({
   valid: z.boolean(),
   messages: z.array(z.string()),
   block: z.string().nullable(),
+  inventory_url: z.url({ protocol: /^https$/ }).optional(),
+  env_suffix: z.string().optional(),
+  files: z.array(z.object({ path: z.string(), content: z.string() })).optional(),
+  vms: z.array(z.object({ name: z.string(), ip: z.string(), resource: z.string() })).optional(),
+  dns: z.array(z.object({ host: z.string(), type: z.string(), value: z.string(), cloudflare: z.string() })).optional(),
+  next_steps: z.array(z.string()).optional(),
+  changelog: z.array(z.object({ path: z.string(), text: z.string() })).optional(),
 });
 export type WafAppCheck = z.infer<typeof WafAppCheck>;
 

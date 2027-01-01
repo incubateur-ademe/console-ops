@@ -1,32 +1,44 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { CopyButton } from "@/components/copy-button";
 import { FormField } from "@/components/operations/form-field";
 import { PrepareFailure, Spinner } from "@/components/operations/operation-dialog";
 import { settle } from "@/components/operations/settle";
-import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApiResult } from "@/lib/api/client";
 import type { WafAppCheck, WafAppRequest } from "@/lib/api/schemas";
 import { submitWafApp } from "./actions";
+import { CheckOutput, CheckVerdict } from "./result";
+
+const NO_EDGE = "none";
 
 const readRequest = (data: FormData): WafAppRequest => {
   const text = (name: string) => String(data.get(name) ?? "").trim();
+  const list = (name: string) =>
+    text(name)
+      .split(/[\s,]+/)
+      .filter(Boolean);
+  const canonical = text("canonical");
+  const edge = text("edge");
+  const edgeZones = list("edge_zones");
   return {
     app: text("app"),
     stage: text("stage") as WafAppRequest["stage"],
     platform: text("platform"),
     repo: text("repo"),
     branch: text("branch"),
-    hosts: text("hosts").split(/[\s,]+/),
+    hosts: list("hosts"),
+    ...(canonical && { canonical }),
+    ...(edge !== NO_EDGE && { edge: edge as WafAppRequest["edge"] }),
+    ...(edgeZones.length > 0 && { edge_zones: edgeZones }),
+    ...(text("host_header") === "upstream" && { host_header: "upstream" }),
   };
 };
 
 export function WafCheckForm() {
   const id = useId();
   const attempt = useRef(0);
+  const [edge, setEdge] = useState("");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ApiResult<WafAppCheck>>();
   const invalid = new Set(result?.ok === false ? result.fields?.map((field) => field.name) : []);
@@ -96,6 +108,46 @@ export function WafCheckForm() {
             Saisissez un domaine par ligne.
           </p>
         </div>
+        <FormField
+          name="canonical"
+          label="Domaine principal (facultatif)"
+          hint="Les autres domaines y sont redirigés."
+          maxLength={253}
+          required={false}
+          invalid={invalid.has("canonical")}
+        />
+        <FormField
+          name="edge"
+          label="Service placé devant le WAF"
+          placeholder="Choisir un service"
+          options={[
+            { value: NO_EDGE, label: "Aucun" },
+            { value: "cloudflare", label: "Cloudflare" },
+            { value: "proxy", label: "Proxy de la startup" },
+          ]}
+          onValueChange={setEdge}
+          invalid={invalid.has("edge")}
+        />
+        {edge === "cloudflare" && (
+          <FormField
+            name="edge_zones"
+            label="Zones Cloudflare (facultatif)"
+            hint="Saisissez une zone par ligne."
+            rows={2}
+            maxLength={2000}
+            required={false}
+            invalid={invalid.has("edge_zones")}
+          />
+        )}
+        <FormField
+          name="host_header"
+          label="En-tête Host envoyé à l'app"
+          options={[
+            { value: "visitor", label: "Domaine demandé par le visiteur" },
+            { value: "upstream", label: "Domaine de l'origine" },
+          ]}
+          invalid={invalid.has("host_header")}
+        />
         <div>
           <Button type="submit" disabled={pending}>
             {pending && <Spinner />}
@@ -104,46 +156,10 @@ export function WafCheckForm() {
         </div>
       </form>
       <div role="status">
-        {result?.ok && <CheckResult check={result.data} />}
+        {result?.ok && <CheckVerdict check={result.data} />}
         {result?.ok === false && <PrepareFailure failure={result} unavailable="Contrôle indisponible" />}
       </div>
+      {result?.ok && result.data.valid && <CheckOutput check={result.data} />}
     </>
-  );
-}
-
-function CheckResult({ check }: { check: WafAppCheck }) {
-  const { valid, messages, block } = check;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Résultat</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <div>
-          <StatusBadge {...(valid ? { label: "Valide", tone: "ok" } : { label: "À corriger", tone: "error" })} />
-        </div>
-        {messages.length > 0 && (
-          <ul className="flex list-disc flex-col gap-1 pl-5 wrap-anywhere">
-            {messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        )}
-        {valid && block !== null && (
-          <>
-            <p>Collez ce bloc dans la PR d&apos;ajout du WAF. Une fois la PR fusionnée, créez le WAF depuis sa page.</p>
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable block must be reachable from the keyboard. */}
-            <pre tabIndex={0} className="bg-muted overflow-x-auto rounded-lg p-3 text-xs">
-              <code>{block}</code>
-            </pre>
-            <div>
-              <CopyButton label="Copier le bloc" getText={() => block} />
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
   );
 }

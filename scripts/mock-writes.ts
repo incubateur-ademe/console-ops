@@ -487,19 +487,77 @@ function draftWaf({ action, target, params }: Request, state: State): Draft | Re
   };
 }
 
-type WafApp = { app: string; stage: string; platform?: string; repo: string; branch: string; hosts: string[] };
+type WafApp = {
+  app: string;
+  stage: string;
+  platform?: string;
+  repo: string;
+  branch: string;
+  hosts: string[];
+  canonical?: string;
+  edge?: string;
+  edge_zones?: string[];
+  host_header?: string;
+};
 
-export function checkWafApp({ app, stage, platform, repo, branch, hosts }: WafApp, me: Account): Reply {
+export function checkWafApp(request: WafApp, me: Account): Reply {
+  const { app, stage, platform, repo, branch, hosts, canonical, edge, edge_zones = [], host_header } = request;
   if (me.role !== "secops") return problem(403, "forbidden");
   const messages = [
     ...(VALID_NAME.test(app) ? [] : ["app : minuscules, chiffres et tirets seulement"]),
     ...(platform === "scalingo" ? [] : ["platform : valeurs attendues : scalingo"]),
     ...hosts.filter((host) => !host.includes(".")).map((host) => `hosts : ${host} n'est pas un domaine`),
+    ...(canonical && !hosts.includes(canonical) ? [`canonical : ${canonical} absent des domaines de l'app`] : []),
+    ...(edge_zones.length > 0 && edge !== "cloudflare" ? ["edge_zones : seulement pour edge cloudflare"] : []),
+    ...edge_zones
+      .filter((zone) => !hosts.some((host) => host === zone || host.endsWith(`.${zone}`)))
+      .map((zone) => `edge_zones : zone ${zone} sans domaine de l'app`),
   ];
-  const lines = [`- name: ${app}`, `  stage: ${stage}`, `  repo: ${repo}`, `  branch: ${branch}`, "  hosts:"];
-  const block = [...lines, ...hosts.map((host) => `    - ${host}`)].join("\n");
-  const valid = messages.length === 0;
-  return { status: 200, body: { valid, messages, block: valid ? block : null } };
+  if (messages.length > 0) return { status: 200, body: { valid: false, messages, block: null } };
+
+  const lines = [
+    `  ${app}:`,
+    `    stage: ${stage}`,
+    `    repo: ${repo}`,
+    `    branch: ${branch}`,
+    `    hosts: [${hosts.join(", ")}]`,
+    ...(canonical ? [`    canonical: ${canonical}`] : []),
+    ...(edge ? [`    edge: ${edge}`] : []),
+    ...(edge_zones.length > 0 ? [`    edge_zones: [${edge_zones.join(", ")}]`] : []),
+    ...(host_header === "upstream" ? ["    host_header: upstream"] : []),
+  ];
+  const suffix = app.toUpperCase().replaceAll("-", "_");
+  const vms = (stage === "prod" ? ["waf-a", "waf-b"] : ["waf-preprod"]).map((name, i) => ({
+    name,
+    ip: `192.0.2.${i + 10}`,
+    resource: `waf-${app}-${name}`,
+  }));
+  const body = {
+    valid: true,
+    messages,
+    block: `${lines.join("\n")}\n`,
+    inventory_url: "https://github.com/example/waf/edit/main/inventory.yaml",
+    env_suffix: suffix,
+    files: [
+      { path: "waf/Dockerfile", content: "FROM example/waf-base:1\nCOPY waf.yaml /etc/waf/\n" },
+      { path: "waf/waf.yaml", content: "rate_limit: 100\n" },
+      { path: ".github/workflows/waf-lint.yml", content: "name: waf-lint\non: pull_request\n" },
+    ],
+    vms,
+    dns: hosts.map((host) => ({
+      host,
+      type: "A",
+      value: vms.map((vm) => vm.ip).join(", "),
+      cloudflare: edge === "cloudflare" ? "proxy activé" : "DNS seul",
+    })),
+    next_steps: [
+      `Saisir UPSTREAM_${suffix} dans Coolify.`,
+      "Fusionner la PR d'inventaire, puis créer le WAF sur chaque VM.",
+      "Déployer le WAF, puis poser le DNS.",
+    ],
+    changelog: vms.map((vm) => ({ path: `vm/${vm.name}/CHANGELOG.md`, text: `- Ajout de ${vm.resource}.\n` })),
+  };
+  return { status: 200, body };
 }
 
 export function createPlan(request: Request, me: Account, state: State): Reply {
