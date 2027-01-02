@@ -153,6 +153,85 @@ export const Credential = z.object({
 });
 export type Credential = z.infer<typeof Credential>;
 
+const texts = z.array(z.string()).default([]);
+const link = z
+  .url({ protocol: /^https$/ })
+  .optional()
+  .catch(undefined);
+
+const RateLimit = z.object({ events: z.number(), window: z.string() });
+export const RateLimits = z.object({
+  default: RateLimit,
+  zones: z.array(RateLimit.extend({ name: z.string(), paths: texts, methods: texts, reason: z.string() })).default([]),
+});
+export const DnsRecord = z.object({
+  host: z.string(),
+  type: z.string(),
+  value: z.string(),
+  cloudflare: z.string(),
+  state: z.string(),
+  valid: z.boolean(),
+});
+export const WafInstance = z.object({
+  vm: z.string(),
+  ip: z.string(),
+  resource: z.string(),
+  logs_url: link,
+  refusals_url: link,
+  graphs_url: link,
+  traffic_24h: z
+    .object({ requests: z.number(), status_403: z.number(), status_429: z.number(), status_5xx: z.number() })
+    .optional(),
+});
+export const WafRepo = z.object({
+  name: z.string(),
+  branch: z.string(),
+  folder: z.string(),
+  commit: z.string().optional(),
+  pull_request: z
+    .object({
+      number: z.number().optional(),
+      url: link,
+      title: z.string(),
+      author: z.string(),
+      committed_at: date.optional(),
+    })
+    .optional(),
+  lint: texts,
+  errors: texts,
+});
+export const WafDetails = z.object({
+  platform: z.string(),
+  mode_until: date.optional(),
+  lock: z.string(),
+  checklist: z.array(z.object({ name: z.string(), status: z.string(), detail: z.string().optional() })).default([]),
+  instances: z.array(WafInstance).default([]),
+  repo: WafRepo.optional(),
+  notes: texts,
+});
+export const Fleet = z.object({
+  stages: texts,
+  repos_read_at: date.optional(),
+  tasks: z
+    .array(z.object({ name: z.string(), checked_at: date.optional(), gaps: z.number(), error: z.string().optional() }))
+    .default([]),
+  vms: z
+    .array(
+      z.object({
+        name: z.string(),
+        stage: z.string(),
+        ip: z.string(),
+        base: z.string(),
+        load_balancer: z.string().optional(),
+        resources: z.number(),
+        gaps: texts,
+      }),
+    )
+    .default([]),
+  other_gaps: texts,
+  errors: texts,
+});
+
 export const Waf = z.object({
   app: z.string(),
   startup: z.string().nullable(),
@@ -165,9 +244,12 @@ export const Waf = z.object({
   threshold: z.number().optional(),
   exclusions: z.array(z.object({ directive: z.string(), reason: z.string() })).default([]),
   instances: z.array(z.object({ vm: z.string(), served: z.string() })),
-  gaps: z.array(z.string()),
+  gaps: texts,
+  rate_limits: RateLimits.optional(),
+  dns: z.array(DnsRecord).default([]),
+  details: WafDetails.optional(),
 });
-export const Wafs = z.object({ checked_at: date, items: z.array(Waf) });
+export const Wafs = z.object({ checked_at: date, items: z.array(Waf), fleet: Fleet.optional() });
 
 export const WafEvent = z.object({
   timestamp: date,
@@ -217,6 +299,12 @@ export type LogLineCheck = z.infer<typeof LogLineCheck>;
 export type Me = z.infer<typeof Me>;
 export type App = z.infer<typeof App>;
 export type Waf = z.infer<typeof Waf>;
+export type RateLimits = z.infer<typeof RateLimits>;
+export type DnsRecord = z.infer<typeof DnsRecord>;
+export type WafDetails = z.infer<typeof WafDetails>;
+export type WafInstance = z.infer<typeof WafInstance>;
+export type WafRepo = z.infer<typeof WafRepo>;
+export type Fleet = z.infer<typeof Fleet>;
 export type WafEvent = z.infer<typeof WafEvent>;
 
 export const HistoryEntry = z.object({

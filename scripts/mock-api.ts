@@ -94,6 +94,8 @@ const apps = () => [
 
 const SERVED = "attend la pile obs";
 const PROD_VMS = ["waf-a", "waf-b"].map((vm) => ({ vm, served: SERVED }));
+const LOGS_URL = "https://logs.example.org/";
+const GRAPHS_URL = "https://grafana.example.org/d/waf";
 
 const wafs = () => [
   {
@@ -111,6 +113,75 @@ const wafs = () => [
     ],
     instances: PROD_VMS,
     gaps: [],
+    rate_limits: {
+      default: { events: 300, window: "1m" },
+      zones: [
+        {
+          name: "connexion",
+          paths: ["/connexion", "/api/session/*"],
+          methods: ["POST"],
+          events: 10,
+          window: "1m",
+          reason: "Limiter les essais de mot de passe.",
+        },
+        { name: "export", paths: ["/export"], events: 5, window: "10m", reason: "L'export est lent." },
+      ],
+    },
+    dns: [
+      {
+        host: "potager.example.org",
+        type: "A",
+        value: "192.0.2.10, 192.0.2.11",
+        cloudflare: "non",
+        state: "ok au dernier audit",
+        valid: true,
+      },
+      {
+        host: "www.potager.example.org",
+        type: "CNAME",
+        value: "potager.example.org",
+        cloudflare: "non",
+        state: "www.potager.example.org résout vers 198.51.100.7 au lieu de 192.0.2.10 et 192.0.2.11",
+        valid: false,
+      },
+    ],
+    details: {
+      platform: "scalingo",
+      mode_until: minutesAgo(-3 * 24 * 60),
+      lock: "set",
+      checklist: [
+        { name: "Dossier waf/ dans le dépôt", status: "ok", detail: "lint sans erreur au commit 1a2b3c4" },
+        { name: "DNS vers le WAF", status: "failed", detail: "1 domaine sur 2 à corriger" },
+        { name: "Certificat", status: "unknown", detail: "pas encore audité" },
+        { name: "Origine fermée", status: "waiting" },
+      ],
+      instances: [
+        {
+          vm: "waf-a",
+          ip: "192.0.2.10",
+          resource: "waf-a-potager-api",
+          logs_url: LOGS_URL,
+          refusals_url: `${LOGS_URL}?status=403`,
+          graphs_url: GRAPHS_URL,
+          traffic_24h: { requests: 12480, status_403: 38, status_429: 4, status_5xx: 0 },
+        },
+        { vm: "waf-b", ip: "192.0.2.11", resource: "waf-b-potager-api", logs_url: LOGS_URL },
+      ],
+      repo: {
+        name: "example/potager-api",
+        branch: "main",
+        folder: "waf",
+        commit: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+        pull_request: {
+          number: 42,
+          url: "https://github.com/example/potager-api/pull/42",
+          title: "Autoriser le texte libre dans la description",
+          author: "camille",
+          committed_at: minutesAgo(6000),
+        },
+      },
+      notes: ["Le certificat expire dans 62 jours.", "Le domaine nu passe par un enregistrement A."],
+    },
   },
   {
     app: "boussole",
@@ -121,6 +192,31 @@ const wafs = () => [
     mode: "",
     instances: [{ vm: "waf-preprod-a", served: SERVED }],
     gaps: ["La branche principale n'est pas protégée."],
+    dns: [
+      {
+        host: "boussole.example.org",
+        type: "A",
+        value: "192.0.2.20",
+        cloudflare: "proxy au choix",
+        state: "contrôlé une fois l'app live",
+        valid: true,
+      },
+    ],
+    details: {
+      platform: "autre-plateforme",
+      lock: "unset",
+      checklist: [{ name: "En service (live)", status: "waiting", detail: "live: false dans l'inventaire" }],
+      instances: [{ vm: "waf-preprod-a", ip: "192.0.2.20", resource: "waf-preprod-a-boussole" }],
+      repo: {
+        name: "example/boussole",
+        branch: "main",
+        folder: "waf",
+        commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+        pull_request: { title: "Ajouter le dossier waf", author: "sacha" },
+        lint: ["rate-limits.yaml, ligne 4 : fenêtre invalide"],
+        errors: ["CODEOWNERS illisible"],
+      },
+    },
   },
   {
     app: "grande-bibliotheque",
@@ -142,6 +238,39 @@ const wafs = () => [
     gaps: ["La branche principale n'est pas protégée.", "Le fichier CODEOWNERS contient une erreur."],
   },
 ];
+
+const fleet = () => ({
+  stages: ["preprod", "prod"],
+  repos_read_at: minutesAgo(35),
+  tasks: [
+    { name: "audit", checked_at: minutesAgo(20), gaps: 1 },
+    { name: "github", checked_at: minutesAgo(35), gaps: 0, error: "réponse 502 de GitHub" },
+    { name: "cloudflare", gaps: 0 },
+  ],
+  vms: [
+    {
+      name: "waf-a",
+      stage: "prod",
+      ip: "192.0.2.10",
+      base: "v1.4.0",
+      load_balancer: "192.0.2.5",
+      resources: 2,
+      gaps: [],
+    },
+    {
+      name: "waf-b",
+      stage: "prod",
+      ip: "192.0.2.11",
+      base: "v1.3.2",
+      load_balancer: "192.0.2.5",
+      resources: 2,
+      gaps: ["La version de base est en retard."],
+    },
+    { name: "waf-preprod-a", stage: "preprod", ip: "192.0.2.20", base: "inconnue", resources: 1, gaps: [] },
+  ],
+  other_gaps: ["Une ressource Coolify ne correspond à aucune app."],
+  errors: ["Variables d'équipe illisibles"],
+});
 
 const events = (secops: boolean, page: number) =>
   Array.from({ length: 4 }, (_, i) => ({
@@ -487,8 +616,12 @@ createServer(async (req, res) => {
       });
       return respond(200, { items: items.filter((item) => me.role === "secops" || item.startups.length > 0) });
     }
-    case "/v1/wafs":
-      return respond(200, { checked_at: minutesAgo(4), items: state.wafs.filter(visible) });
+    case "/v1/wafs": {
+      const items = state.wafs.filter(visible);
+      const checked_at = minutesAgo(4);
+      if (me.role === "secops") return respond(200, { checked_at, items, fleet: fleet() });
+      return respond(200, { checked_at, items: items.map(({ details: _, ...waf }) => waf) });
+    }
     case "/v1/names":
       return me.role === "secops" ? respond(200, { items: state.names }) : fail(403, "forbidden");
     case "/v1/infra-alerts":

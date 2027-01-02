@@ -5,6 +5,7 @@ import { FilterableTable } from "@/components/filterable-table";
 import { Guard } from "@/components/guard";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
 import { Page } from "@/components/page";
+import { FleetSections } from "@/components/waf/fleet";
 import { getWafs } from "@/lib/api";
 import type { Me } from "@/lib/api/schemas";
 import { formatDate, wafStatus } from "@/lib/labels";
@@ -26,6 +27,7 @@ async function WafList({ me }: { me: Me }) {
       </Page>
     );
   }
+  const fleet = wafs.data.fleet && <FleetSections fleet={wafs.data.fleet} />;
   if (wafs.data.items.length === 0) {
     return (
       <Page title="WAF" actions={actions}>
@@ -39,6 +41,7 @@ async function WafList({ me }: { me: Me }) {
           )}
           .
         </EmptyMessage>
+        {fleet}
       </Page>
     );
   }
@@ -63,6 +66,7 @@ async function WafList({ me }: { me: Me }) {
           ],
         }))}
       />
+      {fleet}
     </Page>
   );
 }

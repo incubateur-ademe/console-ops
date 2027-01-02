@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callApi } from "@/lib/api/client";
 import { isSameOrigin, pickSessionCookie } from "@/lib/api/relay";
-import { Me, Operation, PlanRequest } from "@/lib/api/schemas";
+import { Me, Operation, PlanRequest, Wafs } from "@/lib/api/schemas";
 import { failureMessage } from "@/lib/labels";
 
 const COOKIE = "_oauth2_proxy_gh";
@@ -88,4 +88,18 @@ test("requires a region for Scaleway and refuses it for Coolify", () => {
   expect(accepts({ platform: "scaleway" })).toBe(false);
   expect(accepts({ platform: "coolify" })).toBe(true);
   expect(accepts({ platform: "coolify", region: "fr-par" })).toBe(false);
+});
+
+test("reads WAFs with or without their details", () => {
+  const waf = { app: "potager-api", startup: "potager", stage: "prod", hosts: [], live: true, mode: "block" };
+  const items = [{ ...waf, instances: [], gaps: [] }];
+  const checked_at = "2026-01-05T08:00:00Z";
+  expect(Wafs.parse({ checked_at, items })).toMatchObject({ items: [{ dns: [] }] });
+
+  const details = { platform: "scalingo", lock: "later", repo: { name: "a", branch: "b", folder: "c" } };
+  const fleet = { stages: ["prod"], tasks: [{ name: "audit", gaps: 0 }], vms: [], other_gaps: [], errors: [] };
+  expect(Wafs.parse({ checked_at, items: [{ ...items[0], details }], fleet })).toMatchObject({
+    items: [{ details: { lock: "later", checklist: [], repo: { lint: [] } } }],
+    fleet: { tasks: [{ name: "audit" }] },
+  });
 });

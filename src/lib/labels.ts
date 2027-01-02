@@ -19,6 +19,9 @@ export const PLATFORM: Record<App["platform"], string> = {
   scaleway: "Scaleway",
 };
 
+export const platformLabel = (platform: string): string =>
+  new Map<string, string>(Object.entries(PLATFORM)).get(platform) ?? platform;
+
 const REGION = new Map([
   ["osc-fr1", "France (osc-fr1)"],
   ["osc-secnum-fr1", "France SecNumCloud (osc-secnum-fr1)"],
@@ -70,6 +73,28 @@ export function wafStatus(waf: { live: boolean; mode: string }): Status {
   if (!waf.live) return { label: "Pas en service", tone: "neutral" };
   return WAF_MODE.get(waf.mode) ?? { label: "Mode inconnu", tone: "error" };
 }
+
+const CHECKLIST = new Map<string, Status>([
+  ["ok", { label: "Fait", tone: "ok" }],
+  ["failed", { label: "À corriger", tone: "error" }],
+  ["waiting", { label: "En attente", tone: "warning" }],
+]);
+export const checklistStatus = (status: string): Status =>
+  CHECKLIST.get(status) ?? { label: "État inconnu", tone: "neutral" };
+
+const LOCK = new Map<string, Status>([
+  ["set", { label: "Posée", tone: "ok" }],
+  ["unset", { label: "Non posée", tone: "error" }],
+]);
+export const lockStatus = (lock: string): Status => LOCK.get(lock) ?? { label: "État inconnu", tone: "neutral" };
+
+const FLEET_TASK = new Map([
+  ["audit", "Audit"],
+  ["certificats", "Certificats"],
+  ["github", "GitHub"],
+  ["cloudflare", "Cloudflare"],
+]);
+export const fleetTaskLabel = (name: string): string => FLEET_TASK.get(name) ?? name;
 
 const ACTION = new Map([
   ["source.connect", "Branchement des logs"],
@@ -164,6 +189,12 @@ export function durationLabel(duration: string): string {
 const number = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 15 });
 export const formatNumber = (value: number): string => number.format(value);
 
+const share = new Intl.NumberFormat("fr-FR", { style: "percent", maximumSignificantDigits: 2 });
+export const shareLabel = (count: number, total: number): string => (total > 0 ? share.format(count / total) : "?");
+
+export const rateLimitLabel = ({ events, window }: { events: number; window: string }): string =>
+  `${plural(events, "requête")} en ${durationLabel(window)}`;
+
 export const rateLabel = (lines: number): string => `${formatNumber(lines)} lignes par minute`;
 
 export function ceilingStatus({ current_rate, tier }: Ceiling): Status {
@@ -189,7 +220,7 @@ export const RECIPIENT_TYPE: Record<RecipientType, string> = {
 export const recipientTypeLabel = (type: string): string =>
   new Map<string, string>(Object.entries(RECIPIENT_TYPE)).get(type) ?? "Type inconnu";
 
-const plural = (count: number, noun: string): string => `${formatNumber(count)} ${noun}${count > 1 ? "s" : ""}`;
+export const plural = (count: number, noun: string): string => `${formatNumber(count)} ${noun}${count > 1 ? "s" : ""}`;
 
 const minutesLabel = (minutes: number): string =>
   minutes >= 60 && minutes % 60 === 0 ? plural(minutes / 60, "heure") : plural(minutes, "minute");

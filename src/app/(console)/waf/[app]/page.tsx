@@ -10,9 +10,10 @@ import { Pager } from "@/components/pager";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checklist, DnsRecords, Instances, Notes, RateLimitZones, Repo } from "@/components/waf/sections";
 import { getLastDayWafLogs, getWafs } from "@/lib/api";
 import type { Waf } from "@/lib/api/schemas";
-import { formatDate, wafStatus } from "@/lib/labels";
+import { formatDate, lockStatus, platformLabel, rateLimitLabel, wafStatus } from "@/lib/labels";
 import { isSecops } from "@/lib/roles";
 import { decodeSegment } from "@/lib/segment";
 
@@ -47,7 +48,18 @@ async function Configuration({ name, canWrite }: { name: string; canWrite: boole
   if (!wafs.ok) return <FailureMessage failure={wafs} subject="Configuration du WAF" />;
   const waf = wafs.data.items.find((w) => w.app === name);
   if (!waf) notFound();
-  return <WafCard waf={waf} canWrite={canWrite} />;
+  const { dns, rate_limits, details } = waf;
+  return (
+    <>
+      <WafCard waf={waf} canWrite={canWrite} />
+      {!!details?.checklist.length && <Checklist steps={details.checklist} />}
+      {!!details?.instances.length && <Instances instances={details.instances} />}
+      {dns.length > 0 && <DnsRecords records={dns} />}
+      {!!rate_limits?.zones.length && <RateLimitZones zones={rate_limits.zones} />}
+      {details?.repo && <Repo repo={details.repo} />}
+      {!!details?.notes.length && <Notes notes={details.notes} />}
+    </>
+  );
 }
 
 function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
@@ -55,6 +67,8 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
     waf.paranoia_blocking !== undefined && `blocage au niveau ${waf.paranoia_blocking}`,
     waf.paranoia_detection !== undefined && `détection au niveau ${waf.paranoia_detection}`,
   ].filter(Boolean);
+  const { details } = waf;
+  const defaultLimit = waf.rate_limits?.default;
   return (
     <Card>
       <CardHeader>
@@ -67,9 +81,19 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
           <Field name="État">
             <StatusBadge {...wafStatus(waf)} />
           </Field>
+          {details?.mode_until && <Field name="Fin du mode">{formatDate(details.mode_until)}</Field>}
+          {details && (
+            <>
+              <Field name="Variable LOCK">
+                <StatusBadge {...lockStatus(details.lock)} />
+              </Field>
+              <Field name="Plateforme">{platformLabel(details.platform)}</Field>
+            </>
+          )}
           <Field name="Domaines">{waf.hosts.join(", ") || "Aucun"}</Field>
           {paranoia.length > 0 && <Field name="Règles">OWASP CRS, {paranoia.join(", ")}</Field>}
           {waf.threshold !== undefined && <Field name="Seuil de blocage">{waf.threshold}</Field>}
+          {!!defaultLimit?.events && <Field name="Limite de débit">{rateLimitLabel(defaultLimit)}</Field>}
           <Field name="Exclusions">
             {waf.exclusions.length === 0 ? (
               "Aucune"
@@ -84,7 +108,9 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
               </ul>
             )}
           </Field>
-          <Field name="VM prévues">{waf.instances.map((i) => i.vm).join(", ") || "Aucune"}</Field>
+          {!details?.instances.length && (
+            <Field name="VM prévues">{waf.instances.map((i) => i.vm).join(", ") || "Aucune"}</Field>
+          )}
           <Field name="Écarts">
             {waf.gaps.length === 0 ? (
               "Aucun"
