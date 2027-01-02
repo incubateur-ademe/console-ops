@@ -24,7 +24,9 @@ Côté secops :
 1. Depuis la page WAF, ouvrez « Ajouter un WAF » et contrôlez les informations de l'app. Gardez le résultat ouvert jusqu'à la dernière étape.
 2. Collez le bloc « Inventaire des WAF » dans une PR sur le dépôt des WAF.
 3. Ajoutez les fichiers de la section « Dépôt de l'app » au dépôt de l'app.
-4. Saisissez dans Coolify les variables citées dans « Étapes suivantes ».
-5. Une fois la PR fusionnée, ouvrez l'app sur la page WAF et choisissez « Créer ou mettre à jour » pour chaque VM.
-6. Choisissez « Déployer » pour chaque VM.
-7. Suivez la fin de la liste « Étapes suivantes », DNS compris.
+4. Une fois la PR fusionnée, ouvrez l'app sur la page WAF et choisissez « Enregistrer l'origine ».
+5. Pour chaque VM, choisissez « Créer ou mettre à jour », puis « Déployer ».
+6. Une fois le déploiement terminé, choisissez « Contrôler » pour chaque VM. Le certificat et l'attaque de test ne sont pas contrôlés avant la mise en service.
+7. Posez le DNS, puis passez l'app en `live: true` par une PR sur le dépôt des WAF.
+8. Choisissez de nouveau « Contrôler » pour chaque VM. Lisez le résultat de chaque étape.
+9. Pour une app Scalingo, limitez le firewall de l'app aux IP des VM, puis choisissez « Enregistrer le verrouillage ».
