@@ -4,7 +4,7 @@ import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/res
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TextList } from "@/components/waf/sections";
 import type { Fleet } from "@/lib/api/schemas";
-import { fleetTaskLabel, formatDate, formatNumber } from "@/lib/labels";
+import { fleetTaskLabel, formatDate, formatNumber, wafBaseLabel } from "@/lib/labels";
 
 export function FleetSections({ fleet }: { fleet: Fleet }) {
   const { stages, repos_read_at, tasks, vms, other_gaps, errors } = fleet;
@@ -57,7 +57,7 @@ export function FleetSections({ fleet }: { fleet: Fleet }) {
                 </ResponsiveCell>
                 <ResponsiveCell label="IP">{vm.ip}</ResponsiveCell>
                 <ResponsiveCell label="Version" className="wrap-anywhere whitespace-normal">
-                  {vm.base}
+                  {wafBaseLabel(vm.base)}
                 </ResponsiveCell>
                 <ResponsiveCell label="Répartiteur" className="wrap-anywhere whitespace-normal">
                   {vm.load_balancer || "Aucun"}

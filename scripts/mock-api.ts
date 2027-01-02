@@ -146,7 +146,7 @@ const wafs = () => [
       },
     ],
     details: {
-      platform: "scalingo",
+      platform: "scaleway-serverless",
       mode_until: minutesAgo(-3 * 24 * 60),
       lock: "set",
       checklist: [
@@ -252,7 +252,7 @@ const fleet = () => ({
       name: "waf-a",
       stage: "prod",
       ip: "192.0.2.10",
-      base: "v1.4.0",
+      base: "v1.4.0 ({{server.WAF_BASE}})",
       load_balancer: "192.0.2.5",
       resources: 2,
       gaps: [],

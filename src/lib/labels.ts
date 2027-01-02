@@ -19,8 +19,17 @@ export const PLATFORM: Record<App["platform"], string> = {
   scaleway: "Scaleway",
 };
 
-export const platformLabel = (platform: string): string =>
-  new Map<string, string>(Object.entries(PLATFORM)).get(platform) ?? platform;
+const WAF_PLATFORM = new Map([
+  ...Object.entries(PLATFORM),
+  ["koyeb", "Koyeb"],
+  ["scaleway-serverless", "Scaleway Serverless"],
+  ["vm", "Machine virtuelle"],
+]);
+
+export const wafPlatformLabel = (platform: string): string => WAF_PLATFORM.get(platform) ?? platform;
+
+/** waf-ops appends the variable a version comes from: "1.4.0 ({{server.WAF_BASE}})". */
+export const wafBaseLabel = (base: string): string => base.replace(/ \(\{\{[^{}]+\}\}\)$/, "");
 
 const REGION = new Map([
   ["osc-fr1", "France (osc-fr1)"],

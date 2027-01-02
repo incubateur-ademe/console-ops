@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checklist, DnsRecords, Instances, Notes, RateLimitZones, Repo } from "@/components/waf/sections";
 import { getLastDayWafLogs, getWafs } from "@/lib/api";
 import type { Waf } from "@/lib/api/schemas";
-import { formatDate, lockStatus, platformLabel, rateLimitLabel, wafStatus } from "@/lib/labels";
+import { formatDate, lockStatus, rateLimitLabel, wafPlatformLabel, wafStatus } from "@/lib/labels";
 import { isSecops } from "@/lib/roles";
 import { decodeSegment } from "@/lib/segment";
 
@@ -87,7 +87,7 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
               <Field name="Variable LOCK">
                 <StatusBadge {...lockStatus(details.lock)} />
               </Field>
-              <Field name="Plateforme">{platformLabel(details.platform)}</Field>
+              <Field name="Plateforme">{wafPlatformLabel(details.platform)}</Field>
             </>
           )}
           <Field name="Domaines">{waf.hosts.join(", ") || "Aucun"}</Field>
