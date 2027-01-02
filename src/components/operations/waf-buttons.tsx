@@ -1,13 +1,76 @@
 "use client";
 
 import { useId } from "react";
-import type { Waf } from "@/lib/api/schemas";
+import { UPSTREAM_MAX_LENGTH, type Waf } from "@/lib/api/schemas";
 import { FormField } from "./form-field";
 import { OperationDialog } from "./operation-dialog";
 
 type Props = { waf: Pick<Waf, "app" | "startup" | "instances"> };
 
 const vmOf = (data: FormData) => String(data.get("vm") ?? "");
+
+export function SetUpstreamWafButton({ waf }: Props) {
+  const { app, startup } = waf;
+  return (
+    <OperationDialog
+      trigger="Enregistrer l'origine"
+      title={`Enregistrer l'origine de ${app}`}
+      submit="Enregistrer"
+      variant="outline"
+      unavailable="Enregistrement indisponible"
+      successNote="Choisissez ensuite « Créer ou mettre à jour » pour chaque VM."
+      request={{
+        build: (data) => ({
+          action: "waf.set_upstream",
+          startup,
+          target: app,
+          params: { url: String(data.get("url") ?? "") },
+        }),
+        fields: (invalid) => (
+          <FormField
+            name="url"
+            label="URL de l'origine"
+            hint="Saisissez l'adresse donnée par la plateforme, pas le domaine public."
+            type="url"
+            maxLength={UPSTREAM_MAX_LENGTH}
+            invalid={invalid.has("url")}
+          />
+        ),
+      }}
+    />
+  );
+}
+
+export function LockWafButton({ waf }: Props) {
+  const { app, startup } = waf;
+  return (
+    <OperationDialog
+      trigger="Enregistrer le verrouillage"
+      title={`Enregistrer le verrouillage de ${app}`}
+      submit="Enregistrer"
+      variant="outline"
+      unavailable="Enregistrement indisponible"
+      request={{ action: "waf.lock", startup, target: app, params: {} }}
+    />
+  );
+}
+
+export function CheckWafButton({ waf }: Props) {
+  const { app, startup } = waf;
+  return (
+    <OperationDialog
+      trigger="Contrôler"
+      title={`Contrôler le WAF de ${app}`}
+      submit="Contrôler"
+      variant="outline"
+      unavailable="Contrôle indisponible"
+      request={{
+        build: (data) => ({ action: "waf.check", startup, target: app, params: { vm: vmOf(data) } }),
+        fields: (invalid) => <VmField waf={waf} invalid={invalid.has("vm")} />,
+      }}
+    />
+  );
+}
 
 export function ProvisionWafButton({ waf }: Props) {
   const { app, startup } = waf;

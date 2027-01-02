@@ -111,7 +111,12 @@ export const checkWafApp = async (request: WafAppRequest) =>
 
 /** An API may answer `not_found` for a route it does not know too, only without a `detail`. */
 function flagMissingRoute<T>(result: ApiResult<T>): ApiResult<T> {
-  return !result.ok && result.code === "not_found" && !result.detail ? { ...result, code: "not_in_service" } : result;
+  if (result.ok) return result;
+  const isMissingRoute = result.code === "not_found" && !result.detail;
+  const isUnknownAction = result.code === "invalid_params" && result.fields?.some((field) => field.name === "action");
+  return isMissingRoute || isUnknownAction
+    ? { ok: false, code: "not_in_service", requestId: result.requestId }
+    : result;
 }
 
 export const revealCredential = (operationId: string) =>

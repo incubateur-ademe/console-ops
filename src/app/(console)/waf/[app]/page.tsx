@@ -4,7 +4,13 @@ import { Suspense } from "react";
 import { Guard } from "@/components/guard";
 import { Loading } from "@/components/loading";
 import { EmptyMessage, FailureMessage } from "@/components/messages";
-import { DeployWafButton, ProvisionWafButton } from "@/components/operations/waf-buttons";
+import {
+  CheckWafButton,
+  DeployWafButton,
+  LockWafButton,
+  ProvisionWafButton,
+  SetUpstreamWafButton,
+} from "@/components/operations/waf-buttons";
 import { Field, Fields, Page } from "@/components/page";
 import { Pager } from "@/components/pager";
 import { ResponsiveCell, ResponsiveRow, ResponsiveTable } from "@/components/responsive-table";
@@ -69,6 +75,7 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
   ].filter(Boolean);
   const { details } = waf;
   const defaultLimit = waf.rate_limits?.default;
+  const canLock = waf.live && details?.platform === "scalingo" && details.lock !== "set";
   return (
     <Card>
       <CardHeader>
@@ -125,8 +132,11 @@ function WafCard({ waf, canWrite }: { waf: Waf; canWrite: boolean }) {
         </Fields>
         {canWrite && waf.instances.length > 0 && (
           <div className="flex flex-wrap gap-2">
+            <SetUpstreamWafButton waf={waf} />
             <ProvisionWafButton waf={waf} />
             <DeployWafButton waf={waf} />
+            <CheckWafButton waf={waf} />
+            {canLock && <LockWafButton waf={waf} />}
           </div>
         )}
       </CardContent>

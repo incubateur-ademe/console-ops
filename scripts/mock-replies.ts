@@ -6,6 +6,8 @@ export type Draft = {
   notes: string[];
   confirmation: string | null;
   steps: string[];
+  /** Reason of each step to skip, by step name. */
+  skipped?: Record<string, string>;
   apply: () => void;
 };
 

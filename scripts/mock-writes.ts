@@ -16,7 +16,13 @@ export type MockPlatform = {
   connected_at: string;
   last_line_at: string | null;
 };
-type MockWaf = { app: string; instances: { vm: string }[]; gaps: string[] };
+type MockWaf = {
+  app: string;
+  live: boolean;
+  instances: { vm: string }[];
+  gaps: string[];
+  details?: { platform: string; lock: string };
+};
 type InfraAlertSettings = {
   threshold: number | null;
   for: string;
@@ -57,6 +63,7 @@ type Request = {
     platform?: string;
     vm?: string;
     force?: boolean;
+    url?: string;
     hours?: number;
     tier?: number;
   } & Partial<InfraAlertSettings> &
@@ -92,6 +99,7 @@ const VALID_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const plans = new Map<string, StoredPlan>();
 const operations = new Map<string, StoredOperation>();
+const upstreams = new Set<string>();
 
 const REQUIRED_LOG_FIELDS = ["timestamp", "level", "message", "logger"];
 
@@ -275,7 +283,7 @@ function draft(request: Request, me: Account, state: State): Draft | Reply {
   } else if (action === "platform.connect" || action === "platform.disconnect") {
     if (me.role !== "secops") return problem(403, "forbidden");
     return draftPlatform(request, state);
-  } else if (action === "waf.provision" || action === "waf.deploy") {
+  } else if (action.startsWith("waf.")) {
     if (me.role !== "secops") return problem(403, "forbidden");
     return draftWaf(request, state);
   } else if (action.startsWith("infra_alert.")) {
@@ -458,11 +466,27 @@ function draftPlatform({ action, startup, target, params }: Request, state: Stat
 }
 
 function draftWaf({ action, target, params }: Request, state: State): Draft | Reply {
-  const { vm = "", force } = params ?? {};
+  const { vm = "", force, url } = params ?? {};
+  if (action === "waf.set_upstream" || action === "waf.lock") return draftWafVariable(action, target, url, state);
   if (!vm || vm.length > 32) return invalid("vm", "requis, 32 caractères au plus");
   const waf = state.wafs.find((w) => w.app === target);
   if (!waf) return problem(404, "not_found", { detail: "App absente de l'inventaire." });
   if (!waf.instances.some((instance) => instance.vm === vm)) return invalid("vm", "VM inconnue");
+  if (action === "waf.check") {
+    return {
+      changes: [added("Contrôle hors trafic", `${target}-${vm}`)],
+      notes: ["Le contrôle envoie une requête ordinaire et une attaque de test à la VM, sans passer par le DNS."],
+      confirmation: null,
+      steps: ["État du conteneur", "Certificat", "Requête ordinaire", "Attaque canonique"],
+      skipped: waf.live
+        ? {}
+        : {
+            Certificat: "pas encore délivré, attendu avant la bascule DNS",
+            "Attaque canonique": "non vérifiable sans EDGE_SECRET",
+          },
+      apply: () => {},
+    };
+  }
   if (action === "waf.deploy") {
     if (typeof force !== "boolean") return invalid("force", "requis");
     return {
@@ -483,6 +507,34 @@ function draftWaf({ action, target, params }: Request, state: State): Draft | Re
     steps: ["Provision dans Coolify"],
     apply: () => {
       waf.gaps = [];
+    },
+  };
+}
+
+function draftWafVariable(action: string, target: string, url: string | undefined, state: State): Draft | Reply {
+  const waf = state.wafs.find((w) => w.app === target);
+  if (!waf) return problem(404, "not_found", { detail: "App absente de l'inventaire." });
+  const isLock = action === "waf.lock";
+  if (isLock && waf.details?.platform !== "scalingo") {
+    return invalid("target", "le verrouillage ne concerne que les apps Scalingo");
+  }
+  if (isLock && !waf.live) return invalid("target", "app pas encore en service (live: false)");
+  if (!isLock && !url?.startsWith("https://")) return invalid("url", "origine refusée pour la plateforme");
+
+  const key = `${isLock ? "LOCK" : "UPSTREAM"}_${target.replaceAll("-", "_").toUpperCase()}`;
+  if (isLock ? waf.details?.lock === "set" : upstreams.has(target)) {
+    return problem(409, "no_change", {
+      detail: `la variable d'équipe ${key} existe déjà, sa valeur se modifie dans Coolify`,
+    });
+  }
+  return {
+    changes: [added(`Variable d'équipe ${key}`, "créée")],
+    notes: isLock ? ["L'audit horaire vérifie ensuite que le firewall Scalingo n'admet que les WAF."] : [],
+    confirmation: null,
+    steps: ["Enregistrement de la variable", "Relecture de la variable"],
+    apply: () => {
+      if (!isLock) upstreams.add(target);
+      else if (waf.details) waf.details.lock = "set";
     },
   };
 }
@@ -635,6 +687,8 @@ function view(operation: StoredOperation) {
     if (failed && i > failsAt) return { name, result: "skipped", detail: "non exécutée" };
     if (i > done) return { name, result: "pending" };
     if (i === done) return { name, result: "running" };
+    const skipped = plan.skipped?.[name];
+    if (skipped) return { name, result: "skipped", detail: skipped };
     if (plan.action === "platform.disconnect" && name === "Prise en compte") {
       return {
         name,

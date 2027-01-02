@@ -146,9 +146,9 @@ const wafs = () => [
       },
     ],
     details: {
-      platform: "scaleway-serverless",
+      platform: "scalingo",
       mode_until: minutesAgo(-3 * 24 * 60),
-      lock: "set",
+      lock: "unset",
       checklist: [
         { name: "Dossier waf/ dans le dépôt", status: "ok", detail: "lint sans erreur au commit 1a2b3c4" },
         { name: "DNS vers le WAF", status: "failed", detail: "1 domaine sur 2 à corriger" },

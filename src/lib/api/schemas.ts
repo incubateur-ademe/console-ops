@@ -335,6 +335,7 @@ export type PlatformParams = z.infer<typeof PlatformParams>;
 const platformRequest = { startup: z.string(), target: target.min(1), params: PlatformParams };
 
 const VM_MAX_LENGTH = 32;
+export const UPSTREAM_MAX_LENGTH = 2048;
 const vm = z.string().min(1).max(VM_MAX_LENGTH);
 const wafRequest = { startup: z.string().nullable(), target: target.min(1) };
 
@@ -369,6 +370,13 @@ export const PlanRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("config.rollback"), startup: z.null(), target }),
   z.strictObject({ action: z.literal("platform.connect"), ...platformRequest }),
   z.strictObject({ action: z.literal("platform.disconnect"), ...platformRequest }),
+  z.strictObject({
+    action: z.literal("waf.set_upstream"),
+    ...wafRequest,
+    params: z.strictObject({ url: z.string().min(1).max(UPSTREAM_MAX_LENGTH) }),
+  }),
+  z.strictObject({ action: z.literal("waf.lock"), ...wafRequest, params: z.strictObject({}) }),
+  z.strictObject({ action: z.literal("waf.check"), ...wafRequest, params: z.strictObject({ vm }) }),
   z.strictObject({ action: z.literal("waf.provision"), ...wafRequest, params: z.strictObject({ vm }) }),
   z.strictObject({
     action: z.literal("waf.deploy"),

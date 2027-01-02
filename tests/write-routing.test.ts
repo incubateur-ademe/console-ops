@@ -55,3 +55,15 @@ test("tells a route missing from waf-ops from an unknown app", async () => {
   expect(await plan()).toMatchObject({ code: "not_in_service" });
   expect(await plan()).toMatchObject({ code: "not_found" });
 });
+
+test("tells an action unknown to waf-ops from refused values", async () => {
+  const lock = () => createPlan({ action: "waf.lock", startup: null, target: "app-a", params: {} });
+  const answer = (name: string) =>
+    Response.json(
+      { title: "Valeurs refusées", status: 422, code: "invalid_params", fields: [{ name, message: "refusé" }] },
+      { status: 422 },
+    );
+  fetchMock.mockResolvedValueOnce(answer("action")).mockResolvedValueOnce(answer("target"));
+  expect(await lock()).toMatchObject({ code: "not_in_service" });
+  expect(await lock()).toMatchObject({ code: "invalid_params" });
+});
