@@ -102,7 +102,6 @@ const FLEET_TASK = new Map([
   ["certificats", "Certificats"],
   ["github", "GitHub"],
   ["cloudflare", "Cloudflare"],
-  ["statut", "Statut"],
 ]);
 export const fleetTaskLabel = (name: string): string => FLEET_TASK.get(name) ?? name;
 
