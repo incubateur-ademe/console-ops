@@ -64,6 +64,7 @@ export function CheckWafButton({ waf }: Props) {
       submit="Contrôler"
       variant="outline"
       unavailable="Contrôle indisponible"
+      readOnly
       request={{
         build: (data) => ({ action: "waf.check", startup, target: app, params: { vm: vmOf(data) } }),
         fields: (invalid) => <VmField waf={waf} invalid={invalid.has("vm")} />,

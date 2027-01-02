@@ -34,6 +34,7 @@ type Props = {
   successNote?: string;
   /** Title of a neutral message when the API cannot prepare the operation, for a service not deployed everywhere. */
   unavailable?: string;
+  readOnly?: boolean;
   request: PlanRequest | OperationForm;
 };
 
@@ -76,13 +77,16 @@ type State =
 const STALE_PLAN = new Set(["plan_changed", "plan_expired", "plan_used", "no_change", "object_changed", "not_found"]);
 const FINAL_REFUSAL = new Set(["no_change", "object_changed", "invalid_params"]);
 
-type FlowProps = Pick<Props, "title" | "submit" | "request" | "outcome" | "successNote" | "unavailable"> & {
+type FlowProps = Pick<
+  Props,
+  "title" | "submit" | "request" | "outcome" | "successNote" | "unavailable" | "readOnly"
+> & {
   destructive: boolean;
   onLaunch: (isLaunched: boolean) => void;
 };
 
 function OperationFlow(props: FlowProps) {
-  const { title, submit, request, outcome, successNote, unavailable, destructive, onLaunch } = props;
+  const { title, submit, request, outcome, successNote, unavailable, readOnly, destructive, onLaunch } = props;
   const form = "build" in request ? request : null;
   const [initialRequest] = useState(form ? null : (request as PlanRequest));
   const [state, setState] = useState<State>({ step: "prepare", pending: !form });
@@ -184,6 +188,7 @@ function OperationFlow(props: FlowProps) {
             pending={state.pending}
             failure={state.failure}
             submit={submit}
+            readOnly={readOnly}
             destructive={destructive}
             onEdit={form ? () => setState({ step: "prepare", pending: false }) : undefined}
             onPrepareAgain={prepareAgain}
@@ -203,6 +208,7 @@ type ReviewProps = {
   pending: boolean;
   failure?: ApiFailure;
   submit: string;
+  readOnly?: boolean;
   destructive: boolean;
   onEdit?: () => void;
   onPrepareAgain: () => void;
@@ -210,7 +216,7 @@ type ReviewProps = {
 };
 
 function Review(props: ReviewProps) {
-  const { plan, pending, failure, submit, destructive, onEdit, onPrepareAgain, onLaunch } = props;
+  const { plan, pending, failure, submit, readOnly, destructive, onEdit, onPrepareAgain, onLaunch } = props;
   const [typed, setTyped] = useState("");
   const inputId = useId();
   const isStale = failure !== undefined && STALE_PLAN.has(failure.code);
@@ -224,7 +230,7 @@ function Review(props: ReviewProps) {
       }}
     >
       <section className="flex flex-col gap-2">
-        <h3 className="font-medium">Changements</h3>
+        <h3 className="font-medium">{readOnly ? "Contrôle" : "Changements"}</h3>
         <dl className="divide-y rounded-lg border">
           {plan.changes.map((change) => (
             <div
@@ -241,7 +247,9 @@ function Review(props: ReviewProps) {
                 )}
                 {change.after !== null && (
                   <p className="whitespace-pre-wrap">
-                    <span className="text-muted-foreground">{change.before === null ? "Ajouté : " : "Après : "}</span>
+                    {!readOnly && (
+                      <span className="text-muted-foreground">{change.before === null ? "Ajouté : " : "Après : "}</span>
+                    )}
                     {change.after}
                   </p>
                 )}
