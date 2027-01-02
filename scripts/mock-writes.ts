@@ -475,14 +475,18 @@ function draftWaf({ action, target, params }: Request, state: State): Draft | Re
   if (action === "waf.check") {
     return {
       changes: [added("Contrôle hors trafic", `${target}-${vm}`)],
-      notes: ["Le contrôle envoie une requête ordinaire et une attaque de test à la VM, sans passer par le DNS."],
+      notes: [
+        waf.live
+          ? "Le contrôle envoie une requête ordinaire et une attaque de test à la VM, sans passer par le DNS."
+          : "L'app n'est pas en service : le certificat et l'attaque de test ne sont pas contrôlés.",
+      ],
       confirmation: null,
       steps: ["État du conteneur", "Certificat", "Requête ordinaire", "Attaque canonique"],
       skipped: waf.live
         ? {}
         : {
-            Certificat: "pas encore délivré, attendu avant la bascule DNS",
-            "Attaque canonique": "non vérifiable sans EDGE_SECRET",
+            Certificat: "délivré après la bascule DNS",
+            "Attaque canonique": "vérifiable après la mise en service",
           },
       apply: () => {},
     };
